@@ -776,7 +776,8 @@ def grow(mask: Any, faces: Any, vertex_count: int, rings: int) -> Any:
     return mask
 
 
-def escape_share(bvh: Any, points: Any, rays: int, generator: Any = None) -> Any:
+def escape_share(bvh: Any, points: Any, rays: int, generator: Any = None, *,
+                 dump: Path | None = None, piece: int = 0) -> Any:
     """Per point, the share of `rays` rays in random directions from it that leave the decoded mesh (its
     cuBVH `bvh`) without hitting it: 0 inside a closed solid; more in a hollow with an opening."""
     import torch
@@ -790,10 +791,14 @@ def escape_share(bvh: Any, points: Any, rays: int, generator: Any = None) -> Any
     else:
         _, hit, _ = bvh.ray_trace(origins, towards)
         escaped = hit < 0
-    return escaped.reshape(points.shape[0], rays).float().mean(dim=1)
+    escaped = escaped.reshape(points.shape[0], rays)
+    if dump:
+        pixal3d_glb.fragment_snapshot(dump, f"rays-{piece}", points=points, directions=directions, escaped=escaped)
+    return escaped.float().mean(dim=1)
 
 
-def find_inner_copy(vertices: Any, faces: Any, source: tuple[Any, Any], bvh: Any = None) -> tuple[Any, dict[str, Any]]:
+def find_inner_copy(vertices: Any, faces: Any, source: tuple[Any, Any], bvh: Any = None, *,
+                    dump: Path | None = None) -> tuple[Any, dict[str, Any]]:
     """The faces of a remeshed surface (vertices, faces: remesh_narrow_band_dc's result) that are the
     hidden inward-facing copy the remesh adds, as a bool mask per face, and what was found (for the log).
     source: the decoded mesh it was made from (vertices, faces); bvh: its cuBVH, when there is one.
@@ -875,7 +880,7 @@ def find_inner_copy(vertices: Any, faces: Any, source: tuple[Any, Any], bvh: Any
         info["inside"] = int(candidates.sum())
     if look:
         try:
-            _joined_copy(cumesh, vertices, faces, centres, candidates, bvh, joined, info, near)
+            _joined_copy(cumesh, vertices, faces, centres, candidates, bvh, joined, info, near, dump)
         except Exception as exc:   # the separate pieces still go
             joined = none.clone()
             info["joined_error"] = f"{type(exc).__name__}: {exc}".splitlines()[0][:200]
@@ -890,7 +895,7 @@ def find_inner_copy(vertices: Any, faces: Any, source: tuple[Any, Any], bvh: Any
 
 
 def _joined_copy(cumesh: Any, vertices: Any, faces: Any, centres: Any, candidates: Any, bvh: Any, joined: Any,
-                 info: dict[str, Any], near: Any = None) -> None:
+                 info: dict[str, Any], near: Any = None, dump: Path | None = None) -> None:
     """find_inner_copy's step (2): marks in `joined` the faces of `candidates` (inside by the ray test) that
     are the copy joined to the visible shell; notes what it found in `info`. `near`: the faces seen from
     outside and those within SEEN_RINGS of one, when find_inner_copy found them already."""
@@ -916,9 +921,12 @@ def _joined_copy(cumesh: Any, vertices: Any, faces: Any, centres: Any, candidate
         members = chosen[piece == n]
         sample = members[torch.randperm(members.shape[0], generator=generator)[:pixal3d_guard.CAVITY_SAMPLES]
                          .to(device)]
-        share = float((escape_share(bvh, centres[sample], pixal3d_guard.CAVITY_RAYS, generator)
+        share = float((escape_share(bvh, centres[sample], pixal3d_guard.CAVITY_RAYS, generator, dump=dump, piece=n)
                        >= pixal3d_guard.CAVITY_POINT_ESCAPE).float().mean())
         info.setdefault("seeing_out", []).append(round(share, 3))
+        if dump:
+            info.setdefault("tested_shells", []).append({"piece": n, "faces": sizes[n], "points": len(sample),
+                                                        "seeing_out": share, "hollow": pixal3d_guard.is_cavity(share)})
         if pixal3d_guard.is_cavity(share):
             large[n] = False
             hollows.append((sizes[n], round(share, 3)))
@@ -961,11 +969,18 @@ def drop_inner_shells() -> None:
     if getattr(original, "_spellcast_outer_only", False):
         return
 
-    def outer_only(vertices: Any, faces: Any, source: tuple[Any, Any], bvh: Any) -> tuple[Any, Any]:
+    def outer_only(vertices: Any, faces: Any, source: tuple[Any, Any], bvh: Any,
+                   dump: Path | None) -> tuple[Any, Any]:
         started = time.monotonic()
-        drop, info = find_inner_copy(vertices, faces, source, bvh)
+        drop, info = find_inner_copy(vertices, faces, source, bvh, dump=dump)
         total = info["faces"]
         removed = int(drop.sum())
+        if dump:
+            pixal3d_glb.fragment_snapshot(dump, "shell-mask", removed=drop)
+            (dump / "classifier.json").write_text(json.dumps({
+                **info, "removed": removed, "point_threshold": pixal3d_guard.CAVITY_POINT_ESCAPE,
+                "shell_threshold": pixal3d_guard.CAVITY_SHARE,
+            }, indent=2), encoding="utf-8")
         hollow = sum(n for n, _ in info.get("hollows", []))
         spared = f"; kept {hollow:,} faces of a hollow that opens to the outside" if hollow else ""
         if info.get("joined_error"):
@@ -989,11 +1004,15 @@ def drop_inner_shells() -> None:
         return kept_vertices.contiguous(), kept_faces.int().contiguous()
 
     @functools.wraps(original)
-    def wrapper(vertices: Any, faces: Any, *args: Any, **kwargs: Any) -> Any:
+    def wrapper(vertices: Any, faces: Any, *args: Any, fragment_dump: Path | None = None, **kwargs: Any) -> Any:
         new_vertices, new_faces = original(vertices, faces, *args, **kwargs)
+        if fragment_dump:
+            pixal3d_glb.fragment_snapshot(fragment_dump, "02-remeshed", vertices=new_vertices, faces=new_faces)
         try:
-            return outer_only(new_vertices, new_faces, (vertices, faces), kwargs.get("bvh"))
+            return outer_only(new_vertices, new_faces, (vertices, faces), kwargs.get("bvh"), fragment_dump)
         except Exception as exc:   # a clean-up must never cost the mesh
+            if fragment_dump:
+                (fragment_dump / "classifier-error.txt").write_text(str(exc), encoding="utf-8")
             print(f"[spellcast] Note: could not look for the hidden inner copy of the surface "
                   f"({type(exc).__name__}: {exc}); the mesh keeps it.", flush=True)
             return new_vertices, new_faces

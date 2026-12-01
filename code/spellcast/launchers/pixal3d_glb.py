@@ -73,6 +73,7 @@ import io
 import json
 import os
 import struct
+import tempfile
 import threading
 import time
 import weakref
@@ -132,6 +133,19 @@ BVH_BYTES_PER_FACE = 70         # cuBVH on the card: 48 B a triangle and 36 B a 
 #                                 decodes the next prop meanwhile (2,300-2,400 MiB were read for a 415 MiB tree).
 
 _host_trees: bool | None = None     # whether this cumesh builds a cuBVH without the card (decided at first use)
+
+
+def fragment_snapshot(folder: Path, name: str, **tensors: Any) -> None:
+    """Capture the actual rows, including unused vertices and original face order, for geometry-only replay."""
+    import numpy as np
+
+    np.savez(folder / f"{name}.npz", **{key: t.detach().cpu().numpy() for key, t in tensors.items()})
+
+
+def fragment_mesh(folder: Path | None, name: str, mesh: Any) -> None:
+    if folder:
+        vertices, faces = mesh.read()
+        fragment_snapshot(folder, name, vertices=vertices, faces=faces)
 
 
 def fill_after_remesh_perimeter() -> float:
@@ -663,10 +677,21 @@ class _Glb:
         torch.cuda.empty_cache()
 
     def _geometry(self, decoded_vertices: Any, decoded_faces: Any, room_mib: int = 0, bvh: Any = None,
-                  bvh_mib: int = 0, host: bool = False) -> dict:
+                  bvh_mib: int = 0, host: bool = False, *, cleanup_only: bool = False) -> dict:
         import numpy as np
         import torch
         import cumesh
+
+        dump = None
+        dump_root = os.environ.get("PIXAL3D_FRAGMENT_DUMP")
+        if dump_root:
+            Path(dump_root).mkdir(parents=True, exist_ok=True)
+            dump = Path(tempfile.mkdtemp(prefix="geometry-", dir=dump_root))
+            (dump / "settings.json").write_text(json.dumps({
+                "out_path": self.out_path, "resolution": self.resolution, "decimation_target": self.decimation_target,
+                "fill_perimeter": fill_after_remesh_perimeter(),
+            }, indent=2), encoding="utf-8")
+            fragment_snapshot(dump, "01-decoded", vertices=decoded_vertices, faces=decoded_faces)
 
         aabb = torch.tensor(np.array(AABB), dtype=torch.float32, device='cuda')
         grid_size = torch.tensor([self.resolution] * 3, dtype=torch.int32, device='cuda')
@@ -715,7 +740,11 @@ class _Glb:
             project_back = REMESH_PROJECT,
             verbose = False,
             bvh = bvh,
+            **({"fragment_dump": dump} if dump and
+               getattr(cumesh.remeshing.remesh_narrow_band_dc, "_spellcast_outer_only", False) else {}),
         )
+        if dump:
+            fragment_snapshot(dump, "03-inner-shell", vertices=remesh_verts, faces=remesh_faces)
         # The decoded mesh is not needed until the bake. A host tree lets go of its card copy and stays in RAM for
         # the bake (geometry's caller keeps it in the state); an older cumesh's tree is kept on the card for the
         # bake when there is room for it meanwhile (else the bake builds it again), freed otherwise.
@@ -732,9 +761,12 @@ class _Glb:
         mesh.init(remesh_verts, remesh_faces)
         del remesh_verts, remesh_faces
         mesh.simplify(self.decimation_target, verbose=False)
+        fragment_mesh(dump, "04-simplified", mesh)
         mesh.remove_duplicate_faces()
         mesh.repair_non_manifold_edges()
+        fragment_mesh(dump, "05-repaired", mesh)
         mesh.remove_small_connected_components(1e-5)
+        fragment_mesh(dump, "06-small-filter", mesh)
         mesh.unify_face_orientations()
         mesh = fill_after_remesh(cumesh, mesh)
         self.report(BARS[2], 3, 6, always=True)
@@ -755,6 +787,9 @@ class _Glb:
 
         # CuMesh.uv_unwrap up to its xatlas part, with to_glb's compute_charts_kwargs
         mesh.remove_degenerate_faces()
+        fragment_mesh(dump, "07-pre-uv", mesh)
+        if cleanup_only:                    # frag_replay stops here, before charting, UV unwrap and texture bake
+            return {}
         # 1. Fast mesh clustering
         mesh.compute_charts(
             threshold_cone_half_angle_rad=np.radians(90.0),
