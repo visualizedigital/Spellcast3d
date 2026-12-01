@@ -1,6 +1,45 @@
 # Pixal3D loose fragments on ROCm
 
-Seed 42, 1536, staged launcher, 300,000-face target. The archived barn runs took different branches of the joined-shell classifier. The logs establish that decision, but the exported meshes alone cannot identify the stage that created the extra components.
+The **joined inner-shell cut** creates the current AMD barn's fragments. It split one remesh component into 28,139 face-bearing pieces. Normal cleanup left 185 pieces in the GLB. On the same decoded and remeshed arrays, preserving the two joined shells while still removing separate inner shells left **2 pieces** before UVs. The RTX 4090 GLB also has 2. Seed 42, resolution 1536, staged launcher, 300,000-face target.
+
+## Barn results, 2026-12-01
+
+| Stage | AMD pieces | Keep joined shells | AMD area outside largest (%) |
+|---|---:|---:|---:|
+| Decoded | 26 | 26 | 0.0077 |
+| Dual contouring | 128 | 128 | 0.3605 |
+| Inner-shell cut | 28,171 | 35 | 4.6187 |
+| Simplify | 264 | 2 | 1.9743 |
+| Deduplicate and repair | 264 | 2 | 1.9742 |
+| Small-component filter | 185 | 2 | 1.9602 |
+| Fill and remove degenerates, before UVs | 185 | 2 | 2.2665 |
+| Exported GLB | 185 | Geometry-only replay | 2.2665 |
+
+- The launcher removed 22,032 faces on separate inward shells and 1,301,267 faces joined to the visible surface. Applying its Boolean face mask on CPU reproduced the observed piece and face counts. The 3,019,232-face parent alone produced 28,139 children. Of the 28,138 smaller children, 20,682 were single triangles. The visible-face protection and size gate leave portions of the surface behind when the surrounding candidate faces go.
+- Two complete geometry replays from the decoded array and two more from the frozen remesh reproduced both the raw remesh and the post-cut arrays byte for byte. All four and the launcher also had the same face-mask SHA-256 (`6b8ddcbb…`) and shell scores. **Simplification was the first varying stage**. The four replays finished with 184, 189, 186 and 179 pieces respectively. This variation changes the surviving count by ten, far below the effect of the cut.
+- Keeping the joined shells removed the same 22,032 separate-shell faces. The final surface area was 4.09865 square model units, within 0.42% of NVIDIA's 4.08184. The normal AMD GLB has area 2.26370. The close exterior shape is compatible with a large difference in wall area.
+- The current launcher logged int8 GEMMs for HR shape and texture (lines 40–44). It produced 185 pieces versus 85 in the archived pre-fix AMD run and 2 on the 4090. Its mean symmetric sampled surface distance to NVIDIA is **0.212%** of the AMD bounding-box diagonal (p95 **0.405%**), compared with 0.213% in the archive. One generation per arithmetic configuration cannot isolate int8's contribution.
+
+### Did false ray hits decide the hollow?
+
+**Neither sampled shell crosses the 70% keep threshold with independent Embree rays.** Each row uses the same 1,024 original points and 1,024 directions per point. At least 717 points must see out to keep a shell.
+
+| Tested shell (faces) | CuMesh points seeing out | Embree points seeing out | Extra CuMesh hits / rays |
+|---:|---:|---:|---:|
+| 1,214,857 | 329 (32.13%) | 620 (60.55%) | 975 / 1,048,576 |
+| 86,410 | 524 (51.17%) | 647 (63.18%) | 789 / 1,048,576 |
+
+All 1,764 ray disagreements were in the same direction. The geometric reference changed 291 and 123 point votes, but still fell 97 and 70 votes short. The shared CuMesh determinant floor can produce this kind of false hit (CPU fixture below). The direct vote check holds candidate faces fixed. The earlier inside test uses the same triangle predicate to form candidates, so changing it can also change their connectivity and which points get sampled. This indirect effect has yet to be measured.
+
+### What differs before cleanup?
+
+The two launchers already had different sparse conditioning sizes in the high-resolution shape pass. The 30 projection blocks released 2,327 MiB on AMD and 2,321 MiB on the 4090. These numbers sum the actual output tensor bytes, rounded to MiB (`code/pixal3d/pixal3d/staged/parts.py:847`). For the same 30 blocks of 1,536 two-byte channels, this implies about 26,471–26,481 versus 26,403–26,413 sparse rows. The remesh face counts also differ (3,036,952 versus 3,018,016). The NVIDIA classifier spared a single 896,009-face hollow. The archive contains only its final GLB and log, so it cannot identify a particular opening or separate attention, decoding, candidate selection and platform arithmetic on common inputs.
+
+An opt-in option supported by the barn control is to preserve joined shells on request while continuing to remove separate inward shells. A more selective option would roll back a proposed joined cut when the mask splits a previously connected parent into many surviving pieces. Keeping the walls costs surface area and uses part of the simplification budget for the interior. The upstream 70% default and the installed ROCm wheel are unchanged.
+
+**Evidence.** Host run `projects/gpu-jobs/fragments/barn.JVWTb5/` (`launcher.log:53`, 204 s). The `replays.bQ5pGl/measure/` folder contains `launcher.json`, the four repeat measurements, `control.json`, per-shell ray results and `glbs.json`. `replays.bQ5pGl/parity/parity.json` contains the fresh surface-distance result.
+
+## Archived comparisons
 
 | Archived prop | Pieces (AMD / 4090) | Remesh faces removed (AMD / 4090) | Mean surface distance (% of diagonal) |
 |---|---:|---:|---:|
@@ -8,7 +47,7 @@ Seed 42, 1536, staged launcher, 300,000-face target. The archived barn runs took
 | Silos | 59 / 10 | 1,117,688 / 1,144,709 | 0.187 |
 | Bunker | 217 / 178 | 1,211,008 / 1,291,004 | 0.189 |
 
-Counts and distances above come from `rocm-tests/parity/parity.json`. Its count includes isolated vertex labels. An independent count restricted to face-bearing components is needed at each stage.
+Distances above come from `rocm-tests/parity/parity.json`. The new CPU counts of face-bearing components confirmed every piece count in this table. None of these GLBs had an isolated welded label. For silos, the loose area was 1.4231% on AMD versus 0.0619% on NVIDIA even though the meshes had similar total area (2.48422 versus 2.48035). The silos stage of origin remains unmeasured.
 
 - In the AMD barn, 24,848 of the removed faces were on separate inward-facing shells. The other 1,359,360 came from the joined-shell pass. On NVIDIA all 12,394 removed faces were on separate shells. It explicitly spared a hollow with 896,009 faces. See `projects/rocm-test/barn-1536/launcher.log:64` and `rocm-tests/nvidia/barn-1536/launcher.log:51`.
 - The archived AMD barn and silos both logged the int8 compilation fallback. Their geometry reflects both the different attention arithmetic and the fallback. The original logs omit the actual sample fractions. They do not establish proximity to the 70% cutoff.
@@ -33,7 +72,7 @@ The synthetic right triangle has vertices `(0,0,0), (s,0,0), (0,s,0)`. The ray s
 | 0.0005 | Hit at distance 0.025 | Miss | Miss |
 | 0.0020 | Miss | Miss | Miss |
 
-On the smaller triangle the ray determinant is `2.5e-7`. The signed `1e-6` denominator floor shrinks both barycentric coordinates, so they pass the in-triangle test. See `third_party/cubvh/include/gpu/triangle.cuh:28` and `gpu/common.h:99` under the pinned CuMesh checkout. This tests the leaf predicate only. Whether enough real rays change a barn shell's vote depends on the actual triangles and BVH traversal. The microcase source and executable are under `projects/gpu-jobs/fragments/triangle-ref.*`.
+On the smaller triangle the ray determinant is `2.5e-7`. The signed `1e-6` denominator floor shrinks both barycentric coordinates, so they pass the in-triangle test. See `third_party/cubvh/include/gpu/triangle.cuh:28` and `gpu/common.h:99` under the pinned CuMesh checkout. This tests the leaf predicate only. The same-input Embree comparison above measures its possible impact on the final vote. The microcase source and executable are under `projects/gpu-jobs/fragments/triangle-ref.*`.
 
 ## Replay and measurement
 
@@ -50,22 +89,6 @@ On the smaller triangle the ray determinant is `2.5e-7`. The signed `1e-6` denom
 
 Embree was installed in `projects/gpu-jobs/fragments/cpu-deps` with `code/venvs/pixal3d/bin/python -m pip install --no-deps --target projects/gpu-jobs/fragments/cpu-deps embreex==4.4.0.post1`. The integration test and its log are in the same scratch root. The production venv and wheels have received no installs from this task.
 
-## Host measurements pending
+## Reproduction
 
-Run in order from any directory on the workstation. Each attempt gets its own output folder under `projects/gpu-jobs/fragments/`. `barn.latest` points to the capture and its `replays.path` points to the comparison. The capture preserves both the batch driver's log and the launcher's log. Inspect the latter for an int8 fallback before attributing a result to the current arithmetic.
-
-```bash
-flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/rocm-tests/tools/frag_job.sh capture barn
-flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/rocm-tests/tools/frag_job.sh replay barn
-/home/ryan/spellcast3d-rocm/rocm-tests/tools/frag_job.sh measure barn
-```
-
-| Phase | Output | Estimated time |
-|---|---|---|
-| `capture` | Current 1536 barn, seed 42, all stages and classifier probes | 3–6 min |
-| `replay` | Two decoded-input runs, two fixed-remesh runs, opposite joined-shell vote, `parity_compare.py` against the 4090 | 3–8 min |
-| `measure` (CPU only) | Stage counts, areas, split counts, Embree votes and archived-vs-current GLB counts | 2–8 min |
-
-The replay, parity and full-mesh CPU analyses each run under `MemoryMax=8G` and `MemorySwapMax=0`. The full launcher uses the standard batch driver and its normal memory budget. The sandbox lacks the GPU and its user systemd bus rejects scope creation (`Failed to connect to bus: No data available`), so these host numbers are pending.
-
-The first decision is whether applying the cut actually splits a parent into faces that survive filtering. Compare the fixed-remesh masks and CPU point votes next. A repeatable GPU vote that agrees with the independent CPU vote is evidence about the captured geometry. If the score sits near 70%, a possible opt-in experiment is to resample borderline shells before dropping them. A repeatable discrepancy requires examining the shared intersection predicate as well as the HIP kernels. A CUDA replay of the same arrays would directly test the platform difference. No HIP-specific defect or post-fix barn/silos result has been established.
+The manager ran `frag_job.sh capture barn`, `frag_job.sh replay barn` and `frag_job.sh measure barn` on the host under the shared GPU lock. The launcher needs the full-prop memory budget. Replay and mesh analysis use `MemoryMax=8G` and `MemorySwapMax=0`. All three exited 0. No NVIDIA intermediate dump is available for a same-input cross-vendor replay.
