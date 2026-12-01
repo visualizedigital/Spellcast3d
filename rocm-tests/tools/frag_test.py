@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from frag_replay import ROOT, components, cpu_rays, cut_splits
+from frag_replay import ROOT, components, cpu_rays, cut_splits, retrace_source_rays
 
 
 class FragmentTests(unittest.TestCase):
@@ -69,12 +69,23 @@ class FragmentTests(unittest.TestCase):
             info = {"tested_shells": [{"piece": 3, "faces": 21, "seeing_out": 1.0, "hollow": True}],
                     "point_threshold": 0.5, "shell_threshold": 0.7}
             (folder / "classifier.json").write_text(json.dumps(info))
-            cpu_rays(folder, folder / "checked.json")
+            # A second backend corrects the first ray. Trace the recorded Cartesian product in order.
+            import torch
+            class Plane:
+                def ray_hits(self, origins, directions):
+                    return origins[:, 2] * directions[:, 2] < 0
+
+            with patch.object(torch.Tensor, "cuda", lambda tensor: tensor):
+                retrace_source_rays(Plane(), folder, folder / "retraced")
+            cpu_rays(folder, folder / "checked.json", folder / "retraced")
             row, = json.loads((folder / "checked.json").read_text())
             self.assertEqual(row["gpu_escape_cpu_hit"], 1)
             self.assertEqual(row["cpu_escape_gpu_hit"], 0)
             self.assertEqual(row["point_disagreements"], 0)
             self.assertTrue(row["cpu_hollow"])
+            self.assertEqual(row["original_errors_resolved"], 1)
+            self.assertEqual(row["new_ray_errors"], 0)
+            self.assertEqual(row["retraced_point_disagreements"], 0)
 
 
 if __name__ == "__main__":

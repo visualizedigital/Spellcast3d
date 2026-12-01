@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Host entry points. Hold the shared flock for capture and replay. See reports/fragments.md.
+# Host entry points. Use the shared flock for GPU jobs. See reports/fragments.md.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 job=$root/projects/gpu-jobs/fragments
 py=$root/code/venvs/pixal3d/bin/python
 tool=$root/rocm-tests/tools/frag_replay.py
-phase=${1:?expected capture, replay or measure}
+phase=${1:?expected capture, replay, predicate or measure}
 prop=${2:-barn}
 case "$prop" in barn|silos) ;; *) echo "expected barn or silos" >&2; exit 2 ;; esac
 mkdir -p "$job"
@@ -48,6 +48,28 @@ fi
 
 run=$(cat "$job/$prop.latest")
 dump=$(cat "$run/capture.path")
+if [[ $phase == predicate ]]; then
+    # One frozen-remesh replay. The private extension is visible to this Python process only.
+    probe="$job/unclamped-v1"
+    test -s "$probe/build.json"
+    trial=$(mktemp -d "$run/predicate.XXXXXX")
+    echo "Predicate replay and measurements: $trial"
+    "${limited[@]}" "$py" "$tool" replay "$dump" --out "$trial/replay" --fixed-remesh \
+        --predicate-build "$probe" > "$trial/replay.log" 2>&1
+    if grep -Fq '[spellcast] Fragment dump failed' "$trial/replay.log"; then exit 1; fi
+    folders=("$trial"/replay/geometry-*)
+    [[ ${#folders[@]} == 1 && -s ${folders[0]}/07-pre-uv.npz ]]
+    folder=${folders[0]}
+    export PYTHONPATH="$job/cpu-deps${PYTHONPATH:+:$PYTHONPATH}" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2
+    "${limited[@]}" "$py" "$tool" cpu-rays "$dump" --retraced "$trial/replay/source-rays" \
+        --out "$trial/original-votes.json" > "$trial/original-votes.log" 2>&1
+    "${limited[@]}" "$py" "$tool" cpu-rays "$folder" --out "$trial/new-votes.json" > "$trial/new-votes.log" 2>&1
+    "${limited[@]}" "$py" "$tool" stats "$folder/03-inner-shell.npz" "$folder/07-pre-uv.npz" \
+        --out "$trial/pieces.json" > "$trial/pieces.log" 2>&1
+    printf '%s\n' "$trial" > "$trial/latest.tmp"
+    mv "$trial/latest.tmp" "$run/predicate.path"
+    exit
+fi
 if [[ $phase == replay ]]; then
     series=$(mktemp -d "$run/replays.XXXXXX")
     status=0
@@ -105,5 +127,5 @@ if [[ $phase == measure ]]; then
     exit "$status"
 fi
 
-echo "Expected capture, replay or measure" >&2
+echo "Expected capture, replay, predicate or measure" >&2
 exit 2

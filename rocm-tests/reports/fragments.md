@@ -92,3 +92,15 @@ Embree was installed in `projects/gpu-jobs/fragments/cpu-deps` with `code/venvs/
 ## Reproduction
 
 The manager ran `frag_job.sh capture barn`, `frag_job.sh replay barn` and `frag_job.sh measure barn` on the host under the shared GPU lock. The launcher needs the full-prop memory budget. Replay and mesh analysis use `MemoryMax=8G` and `MemorySwapMax=0`. All three exited 0. No NVIDIA intermediate dump is available for a same-input cross-vendor replay.
+
+### Next host probe
+
+One replay tests whether the denominator floor affects the earlier candidate selection. It starts at the captured AMD remesh, uses the decoded triangles for the BVH, and leaves the 70% rule active. First it retraces the exact original rays. Then it recomputes which faces are inside, retests the resulting shells, and runs normal cleanup through the pre-UV mesh. One short GPU pass and capped CPU checks, approximately 30–60 s total. Diffusion and texture baking are unnecessary here.
+
+```bash
+/usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/rocm-tests/tools/frag_job.sh predicate barn
+```
+
+The script puts the run in `projects/gpu-jobs/fragments/barn.JVWTb5/predicate.*/` and records the successful directory in `predicate.path`. `original-votes.json` compares individual stock and experimental rays to Embree at the original samples. `replay/geometry-*/classifier.json` contains the **new** candidate sizes, votes and actual removal plan. `new-votes.json` checks those newly sampled rays against Embree. `pieces.json` records the post-cut and final counts and areas. This fixes the remesh and decoded geometry, so any change in candidate membership or the cut mask belongs to post-processing.
+
+`frag_build_predicate.py` built `projects/gpu-jobs/fragments/unclamped-v1/` offline from the installed wheel's retained HIP build. Only the leaf's clamped reciprocal is replaced with division by the actual determinant, with an exact-zero determinant treated as a miss. The bounding-box test, BVH builder, RNG and ray directions retain their original code. A control recompile reproduced the installed host and gfx1201 executable code sections. Comparing the control with the experiment, only the BVH GPU code object's executable section differed. The replay verifies both extension files against the build manifest and loads the private extension in its own process. No wheel was installed. All 37 CPU tests passed, including the original-versus-retraced ray comparison. The host result will determine whether joining different candidates changes the barn's hollow decision.

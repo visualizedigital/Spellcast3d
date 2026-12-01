@@ -114,7 +114,7 @@ def stats(inputs, out):
     out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
 
 
-def cpu_rays(folder, out):
+def cpu_rays(folder, out, retraced=None):
     """Check identical float32 origins and directions against independent, two-sided Embree triangles."""
     from embreex import rtcore_scene
     from embreex.mesh_construction import TriangleMesh
@@ -150,18 +150,62 @@ def cpu_rays(folder, out):
                      "gpu_seeing_out": float(gpu_points.mean()), "cpu_seeing_out": float(cpu_points.mean()),
                      "cpu_hollow": bool(cpu_points.mean() >= info["shell_threshold"]),
                      "gpu_hollow": shell["hollow"]})
+        if retraced is not None:
+            with np.load(retraced / f"rays-{shell['piece']}.npz") as other:
+                if not np.array_equal(points, other["points"]) or not np.array_equal(directions, other["directions"]):
+                    raise ValueError("retrace must use the same origins and directions")
+                alt = other["escaped"]
+            if alt.dtype != np.bool_ or alt.shape != gpu.shape:
+                raise ValueError("invalid retraced ray flags")
+            alt_points = alt.mean(axis=1) >= info["point_threshold"]
+            rows[-1].update(original_errors_resolved=int(((cpu != gpu) & (cpu == alt)).sum()),
+                            new_ray_errors=int(((cpu == gpu) & (cpu != alt)).sum()),
+                            retraced_point_disagreements=int((alt_points != cpu_points).sum()),
+                            retraced_seeing_out=float(alt_points.mean()))
     out.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
     print(f"{folder}: Embree checked {sum(r['rays'] for r in rows):,} rays over {len(rows)} tested shells")
 
 
+def retrace_source_rays(bvh, source, out):
+    """Query the original hollow samples with the experimental BVH, before recalculating any candidates."""
+    import torch
+
+    out.mkdir()
+    info = json.loads((source / "classifier.json").read_text())
+    if info.get("joined_error") or (source / "classifier-error.txt").exists():
+        raise ValueError("source classifier failed")
+    for shell in info.get("tested_shells", []):
+        name = f"rays-{shell['piece']}.npz"
+        with np.load(source / name) as data:
+            points, directions = data["points"], data["directions"]
+        gpu_directions = torch.from_numpy(directions).cuda()
+        escaped = []
+        for batch in torch.from_numpy(points).cuda().split(32):
+            origins = batch.repeat_interleave(len(directions), dim=0)
+            hits = bvh.ray_hits(origins, gpu_directions.repeat(len(batch), 1))
+            escaped.append((~hits).reshape(len(batch), -1).cpu().numpy())
+        np.savez(out / name, points=points, directions=directions, escaped=np.concatenate(escaped))
+
+
 def replay(args):
     import torch
+    probe = getattr(args, "predicate_build", None)
+    if probe is not None:
+        sys.path.insert(0, str(probe.resolve()))
     import cumesh
     sys.path.insert(0, str(ROOT / "code" / "spellcast" / "launchers"))
     import pixal3d_glb as glb
     import pixal3d_server as server
 
     settings = json.loads((args.dump / "settings.json").read_text())
+    if probe is not None:
+        from frag_build_predicate import PACKAGE, digest
+        lib = Path(cumesh.bvh._backend.__file__).resolve()
+        manifest = json.loads((probe / "build.json").read_text())
+        if lib.parent != probe.resolve() / "cumesh":
+            raise RuntimeError(f"unexpected CuMesh ray backend: {lib}")
+        if digest(lib) != manifest["experiment"] or digest(PACKAGE / lib.name) != manifest["stock"]:
+            raise RuntimeError("private ray probe or installed baseline does not match build.json")
     decoded = [torch.from_numpy(arr) for arr in mesh_rows(args.dump / "01-decoded.npz")]
     if args.fixed_remesh:
         # Install the real classifier around an identity replacement for dual contouring. Its BVH
@@ -184,10 +228,15 @@ def replay(args):
                       texture_size=0, out_path="geometry replay", multi=False, views=1, ss_retries=0,
                       blocked=False, rotation=None, streak_warning=None, inline=False, types=None)
     with torch.inference_mode():
-        driver._geometry(*decoded, host=glb.host_trees(), cleanup_only=True)
+        bvh = None
+        if probe is not None:
+            bvh = cumesh.cuBVH(*decoded)
+            retrace_source_rays(bvh, args.dump, args.out / "source-rays")
+        driver._geometry(*decoded, bvh=bvh, host=glb.host_trees(), cleanup_only=True)
     folder, = args.out.glob("geometry-*")
     (folder / "replay.json").write_text(json.dumps({
         "source": str(args.dump.resolve()), "fixed_remesh": args.fixed_remesh, "joined_control": args.joined_control,
+        "predicate_build": str(probe.resolve()) if probe else None,
     }, indent=2), encoding="utf-8")
     print(folder, flush=True)
 
@@ -201,16 +250,18 @@ def main():
     check = sub.add_parser("cpu-rays", help="CPU Embree reference using exactly the recorded classifier rays")
     check.add_argument("dump", type=Path)
     check.add_argument("--out", type=Path, required=True)
+    check.add_argument("--retraced", type=Path, help="also compare another BVH on these exact rays")
     run = sub.add_parser("replay", help="GPU cleanup only, from a geometry-* folder")
     run.add_argument("dump", type=Path)
     run.add_argument("--out", type=Path, required=True, help="new directory for the resulting dump")
     run.add_argument("--fixed-remesh", action="store_true", help="also hold the raw remeshed triangles fixed")
     run.add_argument("--joined-control", choices=("keep", "drop"), help="override only the cavity vote in this replay")
+    run.add_argument("--predicate-build", type=Path, help="load a private determinant-floor experiment and retrace the source rays")
     args = parser.parse_args()
     if args.command == "stats":
         stats(args.inputs, args.out)
     elif args.command == "cpu-rays":
-        cpu_rays(args.dump, args.out)
+        cpu_rays(args.dump, args.out, args.retraced)
     else:
         replay(args)
 
