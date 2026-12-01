@@ -118,3 +118,13 @@ The manager ran the following command on the host under a 12 GB outer cap. It co
 Outputs are in `projects/gpu-jobs/fragments/barn.JVWTb5/predicate.3vdfN9/`. `original-votes.json` compares individual stock and experimental rays to Embree at the original samples. `replay/geometry-jogcfdod/classifier.json` contains the new candidate sizes, votes and removal plan. `new-votes.json` checks the newly sampled rays against Embree. `pieces.json` records the post-cut and final counts and areas.
 
 `frag_build_predicate.py` built `projects/gpu-jobs/fragments/unclamped-v1/` offline from the installed wheel's retained HIP build. The leaf's clamped reciprocal was replaced with division by the actual determinant, with an exact-zero determinant treated as a miss. A control recompile reproduced the installed host and gfx1201 executable code sections. Comparing the control with the experiment, only the BVH GPU code object's executable section differed. The replay verified both extension files against the build manifest and loaded the private extension in its own process. All 37 CPU tests passed, including the original-versus-retraced ray comparison.
+
+### Silos stage measurement awaiting host
+
+The archived silos runs removed similar numbers of joined faces but ended with 59 and 10 pieces. One current AMD capture establishes which stage introduces pieces. If it cuts joined faces, one replay on the same remesh preserves those faces and measures the difference. The batch also obtains a current GLB comparison to NVIDIA and checks the recorded hollow votes with CPU Embree.
+
+```bash
+/usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/rocm-tests/tools/frag_job.sh origin silos
+```
+
+Budget approximately 4–5 minutes including measurement (archived silos generation took 201 seconds). Capture runs under `MemoryMax=24G`. Replay, parity and mesh analysis each use `MemoryMax=8G`. All scopes use `MemorySwapMax=0`. The capture directory is recorded in `projects/gpu-jobs/fragments/silos.latest`. Its `origin/pieces.json` holds the seven stage counts, component areas, shell-mask split counts, GLB measurement and any control results. `origin/parity/parity.json` records the surface distance.

@@ -6,7 +6,7 @@ cd "$root"
 job=$root/projects/gpu-jobs/fragments
 py=$root/code/venvs/pixal3d/bin/python
 tool=$root/rocm-tests/tools/frag_replay.py
-phase=${1:?expected capture, replay, predicate or measure}
+phase=${1:?expected capture, replay, predicate, measure or origin}
 prop=${2:-barn}
 case "$prop" in barn|silos) ;; *) echo "expected barn or silos" >&2; exit 2 ;; esac
 mkdir -p "$job"
@@ -46,8 +46,49 @@ if [[ $phase == capture ]]; then
     exit
 fi
 
+if [[ $phase == origin ]]; then
+    # A single capture covers every stage. Only replay a joined cut that actually ran.
+    systemd-run --user --scope -q -p MemoryMax=24G -p MemorySwapMax=0 \
+        "$root/rocm-tests/tools/frag_job.sh" capture "$prop"
+fi
 run=$(cat "$job/$prop.latest")
 dump=$(cat "$run/capture.path")
+if [[ $phase == origin ]]; then
+    trial="$run/origin"
+    mkdir -p "$trial/parity"
+    echo "Stage measurements: $trial"
+    joined=$("$py" - "$dump/classifier.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as f:
+    info = json.load(f)
+if info.get("joined_error"):
+    raise SystemExit(info["joined_error"])
+print(info["joined"] if info["plan"] == "both" else 0)
+PY
+    )
+    inputs=("$dump" "$run/amd/$prop-1536/mesh/mesh.glb")
+    if ((joined > 0)); then
+        "${limited[@]}" "$py" "$tool" replay "$dump" --fixed-remesh --joined-control keep \
+            --out "$trial/control" > "$trial/control.log" 2>&1
+        if grep -Fq '[spellcast] Fragment dump failed' "$trial/control.log"; then exit 1; fi
+        folders=("$trial"/control/geometry-*)
+        [[ ${#folders[@]} == 1 && -s ${folders[0]}/classifier.json && -s ${folders[0]}/07-pre-uv.npz ]]
+        "$py" - "${folders[0]}/classifier.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as f:
+    info = json.load(f)
+if info.get("joined_error") or info["joined"] or info["removed"] != info["whole"]:
+    raise SystemExit("control did not cleanly remove only the separate inward shells")
+PY
+        inputs+=("${folders[0]}/03-inner-shell.npz" "${folders[0]}/07-pre-uv.npz")
+    fi
+    "${limited[@]}" "$py" rocm-tests/tools/parity_compare.py "$run/amd" rocm-tests/nvidia \
+        "$trial/parity" "$prop-1536" > "$trial/parity.log" 2>&1
+    export PYTHONPATH="$job/cpu-deps${PYTHONPATH:+:$PYTHONPATH}" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2
+    "${limited[@]}" "$py" "$tool" stats "${inputs[@]}" --out "$trial/pieces.json" > "$trial/pieces.log" 2>&1
+    "${limited[@]}" "$py" "$tool" cpu-rays "$dump" --out "$trial/rays.json" > "$trial/rays.log" 2>&1
+    exit
+fi
 if [[ $phase == predicate ]]; then
     # One frozen-remesh replay. The private extension is visible to this Python process only.
     probe="$job/unclamped-v1"
@@ -127,5 +168,5 @@ if [[ $phase == measure ]]; then
     exit "$status"
 fi
 
-echo "Expected capture, replay, predicate or measure" >&2
+echo "Expected capture, replay, predicate, measure or origin" >&2
 exit 2
