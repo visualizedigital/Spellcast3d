@@ -83,3 +83,4 @@ Desktop.ini
 /research_notes
 code/whl-rocm/build/
 code/whl-rocm/*.whl
+rocm-tests/*.glb

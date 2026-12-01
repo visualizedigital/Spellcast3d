@@ -23,23 +23,31 @@ capability thinks it is an RTX 50xx. Every such check needs a ROCm branch (`torc
 ### Phase 1 — Pixal3D (image → 3D) on ROCm
 
 - [x] Branch, Python 3.11, `code/venvs/pixal3d` with ROCm torch (bf16 matmul verified on the card)
-- [ ] HIP wheels for Spellcast's pinned forks, built into `code/whl-rocm/` (cp311, gfx1201):
-  - [ ] `cumesh` — IgorAherne/CuMesh @ `REV` in `code/release/wheels/cumesh/build_cumesh_linux.sh`;
-        ROCm changes from Cardboard-box-a/CuMesh `2ef5f9d`. Apply upstream PR #45 (halves VRAM peak).
-        **Avoid upstream PR #36** (wrong geometry on gfx1201, measured 2026-11-30)
-  - [ ] `flex_gemm` — JeffreyXiang/FlexGEMM @ pinned REV; ROCm changes from Cardboard-box-a/FlexGEMM-rocm `2a92675`
-  - [ ] `o_voxel` — IgorAherne/TRELLIS.2-stableprojectorz `o-voxel/` @ pinned REV; ROCm from Cardboard-box-a/o-voxel `c4c8505`
-  - [ ] `nvdiffrast` — IgorAherne/nvdiffrast (branch updates-1) @ pinned REV; ROCm from Cardboard-box-a/nvdiffrast-hip `d298923`
-  - [ ] `nvdiffrec_render` — JeffreyXiang/nvdiffrec (renderutils) @ pinned REV; ROCm from Cardboard-box-a/nvdiffrec `a762ded`
-- [ ] `pixal3d/modules/precision.py`: a `rocm` profile (bf16 torso, SDPA attention, flex_gemm convs, Triton on,
-      NAF in plain torch, no SageAttention / natten / pixal3d_kernels)
+- [x] HIP wheels for Spellcast's pinned forks, built into `code/whl-rocm/` (cp311, gfx1201; the `.whl` files are
+      gitignored, rebuild each with `code/release/wheels-rocm/<name>/build_<name>_rocm.sh`). Installed into
+      `code/venvs/pixal3d` with `pip install --no-deps --force-reinstall code/whl-rocm/*.whl`:
+  - [x] `cumesh` 0.0.1.post7+rocm — Spellcast's fork + Cardboard HIP + the needed part of PR #45 (not #36).
+        Keeps upstream's face-dedup decomposer (Cardboard's 21-bit packing breaks past 2M vertices), avoids
+        `hipMemcpy2D`. 1.6M-face drone: identical remesh, faster, lower peak than the reference build
+  - [x] `flex_gemm` 0.0.1+rocm — `tl.dot` in `ieee` (Cardboard's fix). fp16 rel L2 4.1e-4 vs dense conv3d
+  - [x] `o_voxel` 0.0.1+rocm — build-only patch (Spellcast's fork already had the source fix)
+  - [x] `nvdiffrast` 0.4.0+spellcast3d.1.rocm — **fixes an antialias-backward hang** (128–512 px and up) that the
+        Cardboard port and the reference build both have; the patch makes the source HIP-only
+  - [x] `nvdiffrec_render` 0.0.0+rocm — all ops within 2.7e-5 of reference
+  - Not needed: `pixal3d_kernels` (pre-Ampere and sm_80 GEMMs; Triton does that work on this profile),
+    `flash_attn`, `natten`, `sageattention`
+- [x] `pixal3d/modules/precision.py`: on ROCm the `ampere` profile with SDPA attention, NAF in plain torch;
+      SageAttention off by default (`sage.py`)
 - [ ] Audit every `get_device_capability` use in Pixal3D (list: `grep -rn get_device_capability code/pixal3d`)
-- [ ] Pixal3D's `install.py --models-only` for the models; run one image → 3D end to end
+- [x] Pixal3D's `install.py --models-only` (24 GB in `code/pixal3d/models`); NAF fetch fixed for torch 2.11
+- [ ] Run one image → 3D end to end (`inference.py`, results in `rocm-tests/`)
+- [ ] Pixal3D's `verify_installation()` still demands flash_attn and natten: make it ROCm-aware
 - [ ] Calibration (`python -m pixal3d.calibrate`) on the rocm profile, or skip it there
 
 ### Phase 2 — the hub drives it
 
-- [ ] `code/spellcast/gpu.py`: detect AMD cards (no `nvidia-smi`; use torch in a venv or `rocminfo`)
+- [x] `code/spellcast/gpu.py`: AMD cards through `rocminfo` (capability in torch's numbering, gfx1201 = 12.0;
+      no used-memory figure under WSL). `code/venvs/hub` built; `test_graphics_card.py` + `test_linux.py` pass
 - [ ] Installer: a ROCm torch build in `components.torch_build`, local `code/whl-rocm` wheels instead of
       `linux-wheels.json` downloads, skip `cuda_over`
 - [ ] Hub starts, Pixal3D stage works from the page
