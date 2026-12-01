@@ -1,0 +1,45 @@
+diff --git a/o-voxel/pyproject.toml b/o-voxel/pyproject.toml
+index 63d1ecb..f0807af 100644
+--- a/o-voxel/pyproject.toml
++++ b/o-voxel/pyproject.toml
+@@ -15,7 +15,7 @@ build-backend = "setuptools.build_meta"
+ 
+ [project]
+ name = "o_voxel"
+-version = "0.0.1"
++version = "0.0.1+rocm"
+ description = "All about voxel."
+ requires-python = ">=3.8"
+ authors = [
+diff --git a/o-voxel/setup.py b/o-voxel/setup.py
+index d770ad7..78115c2 100644
+--- a/o-voxel/setup.py
++++ b/o-voxel/setup.py
+@@ -1,7 +1,7 @@
+ # File: o-voxel/setup.py
+ # o-voxel/setup.py
+ from setuptools import setup, find_packages
+-from torch.utils.cpp_extension import CUDAExtension, BuildExtension
++from torch.utils.cpp_extension import CUDAExtension, BuildExtension, IS_HIP_EXTENSION
+ import os
+ import sys
+ 
+@@ -36,10 +36,15 @@ arch_flags = [
+     '-gencode=arch=compute_90,code=sm_90',      # H100 / RTX 50 Series (Hopper/Blackwell base)
+     '-gencode=arch=compute_90,code=compute_90'  # PTX for future compatibility
+ ]
+-nvcc_flags.extend(arch_flags)
++if IS_HIP_EXTENSION:
++    # ROCm/HIP (hipcc/clang): torch hipifies the .cu sources and adds --offload-arch for each
++    # PYTORCH_ROCM_ARCH entry (e.g. gfx1201). The nvcc-only flags and -gencode list do not apply.
++    nvcc_flags = ['-O3', '-std=c++17']
++else:
++    nvcc_flags.extend(arch_flags)
+ 
+-# Explicitly set the list for PyTorch to avoid auto-detection issues during build
+-os.environ['TORCH_CUDA_ARCH_LIST'] = '6.1;7.5;8.6;8.9;9.0'
++    # Explicitly set the list for PyTorch to avoid auto-detection issues during build
++    os.environ['TORCH_CUDA_ARCH_LIST'] = '6.1;7.5;8.6;8.9;9.0'
+ 
+ setup(
+     name="o_voxel",
