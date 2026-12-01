@@ -40,7 +40,9 @@ capability thinks it is an RTX 50xx. Every such check needs a ROCm branch (`torc
       SageAttention off by default (`sage.py`)
 - [ ] Audit every `get_device_capability` use in Pixal3D (list: `grep -rn get_device_capability code/pixal3d`)
 - [x] Pixal3D's `install.py --models-only` (24 GB in `code/pixal3d/models`); NAF fetch fixed for torch 2.11
-- [ ] Run one image → 3D end to end (`inference.py`, results in `rocm-tests/`)
+- [x] Run one image → 3D end to end: heavy drone via `inference.py --low_vram` in **250 s** (first run, incl.
+      Triton autotune), 668k faces, 4096² PBR textures, main body 92% of faces; views match the reference
+      (`rocm-tests/heavy-pixal3d-views.png`, checked with `rocm-tests/tools/inspect_glb.py`)
 - [ ] Pixal3D's `verify_installation()` still demands flash_attn and natten: make it ROCm-aware
 - [ ] Calibration (`python -m pixal3d.calibrate`) on the rocm profile, or skip it there
 
@@ -69,4 +71,7 @@ capability thinks it is an RTX 50xx. Every such check needs a ROCm branch (`torc
 - An earlier TRELLIS.2 ROCm setup on this machine (the Cardboard-box-a forks above) is the reference build.
 - CuMesh benchmark (2026-11-30, six TRELLIS game-asset meshes): Cardboard fork 6–15 s, peak 1.6–5.7 GB;
   fork + PR #45 same geometry at about half the peak VRAM; PR #36 10–25× slower and wrong output.
+- **Memory:** WSL has 32 GB and Pixal3D peaks at **24 GB RSS**. Run ad hoc analysis under
+  `systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 …`; never `trimesh .split()` a Pixal3D GLB
+  (an OOM there took the whole distro down on 2026-11-30); never run Pixal3D beside another heavy job.
 - Claude scratchpads live in `/tmp` and are wiped when WSL restarts: keep results in this repo.

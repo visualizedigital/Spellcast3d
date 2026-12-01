@@ -1,0 +1,124 @@
+[PRECISION] ROCm (gfx1201, HIP 7.13.26162): the ampere profile with attention sdpa, NAF in torch, convolutions flex_gemm
+/home/ryan/spellcast3d-rocm/code/venvs/pixal3d/lib/python3.11/site-packages/timm/models/layers/__init__.py:48: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+/home/ryan/spellcast3d-rocm/code/venvs/pixal3d/lib/python3.11/site-packages/timm/models/registry.py:4: FutureWarning: Importing from timm.models.registry is deprecated, please import via timm.models
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.models", FutureWarning)
+[SPARSE] Conv backend: flex_gemm; Attention backend: sdpa
+[Pipeline] Loading from TencentARC/Pixal3D...
+[ATTENTION] Using backend: sdpa
+[INFO] Local RMBG-2.0 found. Loading from: /home/ryan/spellcast3d-rocm/code/pixal3d/MODELS/RMBG-2.0
+[ImageCond] Building DinoV3ProjFeatureExtractor models...
+[INFO] Local dinov3 found. Loading from: /home/ryan/spellcast3d-rocm/code/pixal3d/MODELS/dinov3
+[INFO] Local dinov3 found. Loading from: /home/ryan/spellcast3d-rocm/code/pixal3d/MODELS/dinov3
+[INFO] Local dinov3 found. Loading from: /home/ryan/spellcast3d-rocm/code/pixal3d/MODELS/dinov3
+[INFO] Local dinov3 found. Loading from: /home/ryan/spellcast3d-rocm/code/pixal3d/MODELS/dinov3
+[NAF] Pre-downloading NAF upsampler weights (CPU only)...
+[NAF] natten cannot be imported (ModuleNotFoundError: No module named 'natten'): NAF is built with the torch attention
+Using cache found in /home/ryan/spellcast3d-rocm/code/pixal3d/models/torch/hub/valeoai_NAF_main
+[NAF] natten cannot be imported (ModuleNotFoundError: No module named 'natten'): NAF is built with the torch attention
+Using cache found in /home/ryan/spellcast3d-rocm/code/pixal3d/models/torch/hub/valeoai_NAF_main
+[NAF] natten cannot be imported (ModuleNotFoundError: No module named 'natten'): NAF is built with the torch attention
+Using cache found in /home/ryan/spellcast3d-rocm/code/pixal3d/models/torch/hub/valeoai_NAF_main
+MIOpen(HIP): Warning [ParseAndLoadDb] File is unreadable: "/home/ryan/spellcast3d-rocm/code/venvs/pixal3d/lib/python3.11/site-packages/_rocm_sdk_libraries_gfx120X_all/share/miopen/db/gfx1201_32.HIP.fdb.txt"
+MIOpen(HIP): Warning [OpenRuntimeLibraryForDevice] CK grouped conv library not found for device gfx1201: libMIOpenCKGroupedConv_gfx1201.so: cannot open shared object file: No such file or directory
+warning: xnack 'Off' was requested for a processor that does not support it!
+warning: xnack 'Off' was requested for a processor that does not support it!
+warning: xnack 'Off' was requested for a processor that does not support it!
+warning: xnack 'Off' was requested for a processor that does not support it!
+warning: xnack 'Off' was requested for a processor that does not support it!
+warning: xnack 'Off' was requested for a processor that does not support it!
+warning: xnack 'Off' was requested for a processor that does not support it!
+warning: xnack 'Off' was requested for a processor that does not support it!
+[Pipeline] Low-VRAM mode enabled.
+[Inference] Processing image: refs/heavy.png
+[MoGe-2] Loading model for camera estimation...
+[Inference] Estimating camera parameters...
+  camera_angle_x=0.8336, distance=1.1293
+[Inference] Running 3D generation pipeline...
+[Inference] Using pipeline_type=1024_cascade
+Sampling sparse structure (proj):   0%|          | 0/12 [00:00<?, ?it/s][FUSED] the flows' blocks run fused elementwise kernels (PIXAL3D_FUSED: rounded)
+Sampling sparse structure (proj):   8%|▊         | 1/12 [00:04<00:46,  4.19s/it]Sampling sparse structure (proj):  17%|█▋        | 2/12 [00:04<00:20,  2.02s/it]Sampling sparse structure (proj):  42%|████▏     | 5/12 [00:04<00:04,  1.66it/s]Sampling sparse structure (proj):  75%|███████▌  | 9/12 [00:04<00:00,  3.65it/s]Sampling sparse structure (proj): 100%|██████████| 12/12 [00:05<00:00,  2.38it/s]
+[NAF] the neighborhood attention runs in plain torch (natten cannot be imported)
+Sampling shape SLat (proj):   0%|          | 0/12 [00:00<?, ?it/s]Sampling shape SLat (proj):   8%|▊         | 1/12 [00:00<00:02,  4.60it/s]Sampling shape SLat (proj):  25%|██▌       | 3/12 [00:00<00:01,  8.77it/s]Sampling shape SLat (proj):  42%|████▏     | 5/12 [00:00<00:00, 10.82it/s]Sampling shape SLat (proj):  58%|█████▊    | 7/12 [00:00<00:00, 11.87it/s]Sampling shape SLat (proj):  75%|███████▌  | 9/12 [00:00<00:00, 13.14it/s]Sampling shape SLat (proj): 100%|██████████| 12/12 [00:00<00:00, 16.41it/s]Sampling shape SLat (proj): 100%|██████████| 12/12 [00:00<00:00, 13.11it/s]
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^9, 1024, 1024, 27)
+Configs: [{'SPLITK': 1}, {'SPLITK': 2}, {'SPLITK': 4}, {'SPLITK': 8}, {'SPLITK': 16}]
+Config {'SPLITK': 1}: 0.0005431175231933594 seconds
+Config {'SPLITK': 2}: 0.0006452083587646484 seconds
+Config {'SPLITK': 4}: 0.0005455970764160156 seconds
+Config {'SPLITK': 8}: 0.0005022048950195313 seconds
+Config {'SPLITK': 16}: 0.0005668401718139648 seconds
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^9, 1024, 1024, 27): {'SPLITK': 8}
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^9, 1024, 4096, 27)
+Configs: [{'SPLITK': 1}, {'SPLITK': 2}, {'SPLITK': 4}]
+Config {'SPLITK': 1}: 0.0015562772750854492 seconds
+Config {'SPLITK': 2}: 0.0025080442428588867 seconds
+Config {'SPLITK': 4}: 0.0023459434509277345 seconds
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^9, 1024, 4096, 27): {'SPLITK': 1}
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^11, 512, 512, 27)
+Configs: [{'SPLITK': 1}, {'SPLITK': 2}, {'SPLITK': 4}, {'SPLITK': 8}]
+Config {'SPLITK': 1}: 0.0004200935363769531 seconds
+Config {'SPLITK': 2}: 0.0005038022994995117 seconds
+Config {'SPLITK': 4}: 0.0004827022552490234 seconds
+Config {'SPLITK': 8}: 0.0005056381225585938 seconds
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^11, 512, 512, 27): {'SPLITK': 1}
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^11, 512, 2048, 27)
+Configs: [{'SPLITK': 1}, {'SPLITK': 2}]
+Config {'SPLITK': 1}: 0.0013715982437133788 seconds
+Config {'SPLITK': 2}: 0.001938009262084961 seconds
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^11, 512, 2048, 27): {'SPLITK': 1}
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^13, 256, 256, 27)
+Configs: [{'SPLITK': 1}, {'SPLITK': 2}, {'SPLITK': 4}]
+Config {'SPLITK': 1}: 0.00034925937652587893 seconds
+Config {'SPLITK': 2}: 0.0004605531692504883 seconds
+Config {'SPLITK': 4}: 0.000484156608581543 seconds
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^13, 256, 256, 27): {'SPLITK': 1}
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^13, 256, 1024, 27)
+Configs: [{'SPLITK': 1}]
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^13, 256, 1024, 27): {'SPLITK': 1}
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^15, 128, 128, 27)
+Configs: [{'SPLITK': 1}, {'SPLITK': 2}]
+Config {'SPLITK': 1}: 0.0003415346145629883 seconds
+Config {'SPLITK': 2}: 0.0006003856658935546 seconds
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^15, 128, 128, 27): {'SPLITK': 1}
+Sampling HR shape SLat (proj, 1024):   0%|          | 0/12 [00:00<?, ?it/s]Sampling HR shape SLat (proj, 1024):   8%|▊         | 1/12 [00:00<00:02,  4.29it/s]Sampling HR shape SLat (proj, 1024):  25%|██▌       | 3/12 [00:00<00:00,  9.36it/s]Sampling HR shape SLat (proj, 1024):  42%|████▏     | 5/12 [00:00<00:00, 12.55it/s]Sampling HR shape SLat (proj, 1024):  58%|█████▊    | 7/12 [00:00<00:00, 14.47it/s]Sampling HR shape SLat (proj, 1024):  75%|███████▌  | 9/12 [00:01<00:00,  4.17it/s]Sampling HR shape SLat (proj, 1024): 100%|██████████| 12/12 [00:01<00:00,  6.76it/s]Sampling HR shape SLat (proj, 1024): 100%|██████████| 12/12 [00:01<00:00,  6.97it/s]
+Sampling texture SLat (proj):   0%|          | 0/12 [00:00<?, ?it/s]Sampling texture SLat (proj):  25%|██▌       | 3/12 [00:00<00:00, 26.00it/s]Sampling texture SLat (proj):  50%|█████     | 6/12 [00:00<00:00, 26.44it/s]Sampling texture SLat (proj):  75%|███████▌  | 9/12 [00:00<00:00, 27.92it/s]Sampling texture SLat (proj): 100%|██████████| 12/12 [00:01<00:00,  6.19it/s]Sampling texture SLat (proj): 100%|██████████| 12/12 [00:01<00:00,  8.62it/s]
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^11, 1024, 1024, 27)
+Configs: [{'SPLITK': 1}, {'SPLITK': 2}, {'SPLITK': 4}]
+Config {'SPLITK': 1}: 0.0013549089431762694 seconds
+Config {'SPLITK': 2}: 0.0019147872924804687 seconds
+Config {'SPLITK': 4}: 0.0018819570541381836 seconds
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^11, 1024, 1024, 27): {'SPLITK': 1}
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^11, 1024, 4096, 27)
+Configs: [{'SPLITK': 1}]
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^11, 1024, 4096, 27): {'SPLITK': 1}
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^13, 512, 512, 27)
+Configs: [{'SPLITK': 1}, {'SPLITK': 2}]
+Config {'SPLITK': 1}: 0.0012141942977905273 seconds
+Config {'SPLITK': 2}: 0.001740241050720215 seconds
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^13, 512, 512, 27): {'SPLITK': 1}
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^13, 512, 2048, 27)
+Configs: [{'SPLITK': 1}]
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^13, 512, 2048, 27): {'SPLITK': 1}
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^15, 256, 256, 27)
+Configs: [{'SPLITK': 1}]
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^15, 256, 256, 27): {'SPLITK': 1}
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^15, 256, 1024, 27)
+Configs: [{'SPLITK': 1}]
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^15, 256, 1024, 27): {'SPLITK': 1}
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^17, 128, 128, 27)
+Configs: [{'SPLITK': 1}]
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^17, 128, 128, 27): {'SPLITK': 1}
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^17, 128, 512, 27)
+Configs: [{'SPLITK': 1}]
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^17, 128, 512, 27): {'SPLITK': 1}
+Running autotuning for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^19, 64, 64, 27)
+Configs: [{'SPLITK': 1}]
+Best config for sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk with key (2^19, 64, 64, 27): {'SPLITK': 1}
+[Inference] Extracting GLB...
+Extracting GLB:   0%|          | 0/6 [00:00<?, ?it/s]Building BVH:  17%|█▋        | 1/6 [00:00<00:00, 303.74it/s]Building BVH:  33%|███▎      | 2/6 [00:00<00:00, 10.25it/s] Cleaning mesh:  33%|███▎      | 2/6 [00:00<00:00, 10.25it/s]/home/ryan/spellcast3d-rocm/code/venvs/pixal3d/lib/python3.11/site-packages/cumesh/remeshing.py:247: UserWarning: Using torch.cross without specifying the dim arg is deprecated.
+Please either pass the dim explicitly or simply use torch.linalg.cross.
+The default value of dim will change to agree with that of linalg.cross in a future release. (Triggered internally at /__w/TheRock/TheRock/external-builds/pytorch/pytorch/aten/src/ATen/native/Cross.cpp:63.)
+  normals0 = torch.cross(mesh_vertices[atempt_triangles_0[:, 1]] - mesh_vertices[atempt_triangles_0[:, 0]], mesh_vertices[atempt_triangles_0[:, 2]] - mesh_vertices[atempt_triangles_0[:, 0]])
+Parameterizing new mesh:  50%|█████     | 3/6 [00:00<00:00, 10.25it/s]Parameterizing new mesh:  67%|██████▋   | 4/6 [00:08<00:05,  2.61s/it]Sampling attributes:  67%|██████▋   | 4/6 [00:08<00:05,  2.61s/it]    Finalizing mesh:  83%|████████▎ | 5/6 [00:02<00:02,  2.61s/it]    Finalizing mesh: 100%|██████████| 6/6 [00:17<00:00,  3.43s/it]Finalizing mesh: 100%|██████████| 6/6 [00:17<00:00,  2.96s/it]
+[Done] GLB saved to: ../../rocm-tests/heavy-pixal3d.glb
+wall=249.59 s maxrss=24008876 KB
