@@ -1,0 +1,13 @@
+ready after 11 s
+batch 202 {"batch_id":"d954f536","order":["heavy-1536"],"parts":[{"key":"cutout","label":"Removing the background","start":0.0,"end":0.03},{"key":"camera","label":"Estimating the camera angle","start":0.03,"end":0.05},{"key":"features","label":"Reading the picture","start":0.05,"end":0.06},{"key":"ss","label"
+     0s {"state": "running", "part": null, "error": null}
+     5s {"state": "running", "part": {"key": "camera", "index": 1, "count": 11, "label": "Estimating the camera angle", "position": 1, "of": 1}, "error": null}
+     9s {"state": "running", "part": {"key": "features", "index": 2, "count": 11, "label": "Reading the picture", "position": 1, "of": 1}, "error": null}
+    23s {"state": "running", "part": {"key": "ss", "index": 3, "count": 11, "label": "Blocking out the shape", "position": 1, "of": 1}, "error": null}
+    37s {"state": "running", "part": {"key": "upsample", "index": 6, "count": 11, "label": "Sculpting the shape", "position": 1, "of": 1}, "error": null}
+    46s {"state": "running", "part": {"key": "hr", "index": 8, "count": 11, "label": "Refining shape details", "position": 1, "of": 1}, "error": null}
+    50s {"state": "running", "part": {"key": "tex", "index": 9, "count": 11, "label": "Painting the texture", "position": 1, "of": 1}, "error": null}
+    55s {"state": "running", "part": {"key": "finish", "index": 10, "count": 11, "label": "Building the 3D mesh", "position": 1, "of": 1}, "error": null}
+    96s {"state": "done", "part": null, "error": null}
+{"batch_id": "d954f536", "state": "done", "cancelling": false, "seq": 145, "seconds": 101.9, "part": null, "current": null, "loading": null, "items": {"heavy-1536": {"state": "done", "part": "finish", "parts_done": 11, "fraction": 1.0, "message": "", "step": 0, "total": 0, "result": {"glb_path": "/home/ryan/spellcast3d-rocm/projects/rocm-test/heavy-1536/mesh/mesh.glb", "seconds": 61.6, "seed": 42, "mode": "single", "views": 1, "warning": null, "ss_retries": 0, "resolution": 1536, "slow": [], "resumed": false}}}, "error": null}
+total 96 s; glb exists True

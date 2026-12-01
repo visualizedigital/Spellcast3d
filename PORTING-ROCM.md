@@ -43,7 +43,13 @@ capability thinks it is an RTX 50xx. Every such check needs a ROCm branch (`torc
 - [x] Run one image → 3D end to end: heavy drone via `inference.py --low_vram` in **250 s** (first run, incl.
       Triton autotune), 668k faces, 4096² PBR textures, main body 92% of faces; views match the reference
       (`rocm-tests/heavy-pixal3d-views.png`, checked with `rocm-tests/tools/inspect_glb.py`)
+- [x] Through the app's own launcher (`pixal3d_server.py`, staged engine) at High (1536): **102 s**, 301k faces,
+      98% main body (`rocm-tests/tools/run_pixal3d_batch.py`, renders `rocm-tests/heavy-1536-*.png`)
 - [ ] Pixal3D's `verify_installation()` still demands flash_attn and natten: make it ROCm-aware
+- [ ] int8 Triton GEMMs fail to compile on gfx1201 (`[INT8] ... CompilationError`); falls back to bf16. Speed only
+- [ ] Installer must also: pin `PIXAL3D_GRADIO` + `spaces` + `hf-xet` (the launcher needs gradio's `Server`), and
+      know that Linux is case-sensitive: install.py writes `code/pixal3d/models`, the app reads `MODELS` (both now link
+      to `models/pixal3d`)
 - [ ] Calibration (`python -m pixal3d.calibrate`) on the rocm profile, or skip it there
 
 ### Phase 2 — the hub drives it
