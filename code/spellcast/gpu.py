@@ -49,6 +49,12 @@ class GpuInfo:
     vram_used_mb: int
     driver_version: str         # e.g. "596.36"
     uuid: str = ""              # e.g. "GPU-5b2e...": the card itself, whatever its index (empty when unknown)
+    vendor: str = "nvidia"      # "nvidia" (nvidia-smi) or "amd" (rocminfo, ROCm port: PORTING-ROCM.md)
+    arch: str = ""              # AMD only: the gfx target, e.g. "gfx1201"
+
+    @property
+    def amd(self) -> bool:
+        return self.vendor == "amd"
 
     @property
     def sm(self) -> str:
@@ -79,7 +85,72 @@ def _nvidia_smi() -> str | None:
     return None
 
 
+def _rocminfo() -> str | None:
+    found = shutil.which("rocminfo")
+    if found:
+        return found
+    for root in (os.environ.get("ROCM_PATH", ""), "/opt/rocm"):
+        candidate = Path(root, "bin", "rocminfo") if root else None
+        if candidate is not None and candidate.exists():
+            return str(candidate)
+    return None
+
+
+def _gfx_capability(arch: str) -> float:
+    """torch's compute capability for an AMD gfx target, as torch on ROCm reports it: gfx1201 -> 12.0, gfx1100 ->
+    11.0, gfx942 -> 9.4 (the last hex digit is the stepping)."""
+    digits = arch[3:]
+    try:
+        return float(f"{int(digits[:-2])}.{int(digits[-2], 16)}")
+    except (ValueError, IndexError):
+        return 0.0
+
+
+def query_amd_gpus(timeout: float = 10.0) -> list[GpuInfo]:
+    """All AMD GPUs ROCm sees (rocminfo), or []. rocminfo has no memory-in-use figure (and WSL has no amd-smi), so
+    vram_used_mb is 0. driver_version is "rocm": the NVIDIA driver floor does not apply (driver_ok)."""
+    exe = _rocminfo()
+    if exe is None:
+        return []
+    try:
+        out = subprocess.run([exe], capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    if out.returncode != 0:
+        return []
+    gpus: list[GpuInfo] = []
+    for agent in out.stdout.split("\nAgent ")[1:]:
+        fields: dict[str, str] = {}
+        global_kb = 0
+        segment = ""
+        for line in agent.splitlines():
+            key, sep, value = line.strip().partition(":")
+            if not sep:
+                continue
+            key, value = key.strip(), value.strip()
+            if key == "Segment":
+                segment = value
+            elif key == "Size" and segment.startswith("GLOBAL") and not global_kb:
+                try:
+                    global_kb = int(value.split("(")[0])
+                except ValueError:
+                    pass
+            fields.setdefault(key, value)
+        if fields.get("Device Type") != "GPU" or not fields.get("Name", "").startswith("gfx"):
+            continue
+        arch = fields["Name"]
+        gpus.append(GpuInfo(index=len(gpus), name=fields.get("Marketing Name") or arch,
+                            compute_cap=_gfx_capability(arch), vram_total_mb=global_kb // 1024, vram_used_mb=0,
+                            driver_version="rocm", uuid=fields.get("Uuid", ""), vendor="amd", arch=arch))
+    return gpus
+
+
 def query_gpus(timeout: float = 10.0) -> list[GpuInfo]:
+    """All NVIDIA GPUs; without any, the AMD GPUs ROCm sees (query_amd_gpus); [] when there are neither."""
+    return _query_nvidia(timeout) or query_amd_gpus(timeout)
+
+
+def _query_nvidia(timeout: float = 10.0) -> list[GpuInfo]:
     """All NVIDIA GPUs, or [] when there is no driver / no nvidia-smi."""
     exe = _nvidia_smi()
     if exe is None:
@@ -214,7 +285,8 @@ def pixal3d_card_env(gpu: GpuInfo | None) -> dict[str, str]:
     still takes the card's precision profile (pixal3d/modules/precision.py); below sm_70, DISABLE_ADDMM_CUDA_LT=1,
     which keeps torch's fused linear-with-bias off cuBLASLt, whose fp32 SGEMM reads out of bounds on a GTX 1080 (an
     illegal memory access a few seconds into the first flow; the fork's precision profile sets it as well)."""
-    if gpu is None:
+    if gpu is None or gpu.amd:
+        # AMD: the fork's profile follows torch.version.hip, not the capability (pixal3d/modules/precision.py ROCM)
         return {}
     env = {"PIXAL3D_CARD_SM": gpu.sm[3:]}
     if gpu.compute_cap < 7.0:
@@ -257,6 +329,8 @@ def qwen_supported(gpu: GpuInfo | None) -> tuple[bool, str]:
 def driver_ok(gpu: GpuInfo | None) -> tuple[bool, str]:
     if gpu is None:
         return False, "No NVIDIA GPU / driver detected."
+    if gpu.amd:
+        return True, ""
     if gpu.driver_major < MIN_DRIVER:
         return False, (f"NVIDIA driver {gpu.driver_version} is too old; version {MIN_DRIVER:.0f} "
                        f"or newer is required. Please update your GPU driver.")
