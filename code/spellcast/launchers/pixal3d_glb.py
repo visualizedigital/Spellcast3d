@@ -66,6 +66,7 @@ which imports this file, without torch, numpy or PIL.
 from __future__ import annotations
 
 import concurrent.futures
+import contextlib
 import dataclasses
 import importlib
 import inspect
@@ -135,17 +136,29 @@ BVH_BYTES_PER_FACE = 70         # cuBVH on the card: 48 B a triangle and 36 B a 
 _host_trees: bool | None = None     # whether this cumesh builds a cuBVH without the card (decided at first use)
 
 
+@contextlib.contextmanager
+def fragment_output(path: Path):
+    """An observer failure must never enter the classifier's 'keep the mesh' fallback."""
+    try:
+        yield
+    except Exception as exc:
+        print(f"[spellcast] Fragment dump failed at {path} ({type(exc).__name__}: {exc}).", flush=True)
+
+
 def fragment_snapshot(folder: Path, name: str, **tensors: Any) -> None:
     """Capture the actual rows, including unused vertices and original face order, for geometry-only replay."""
     import numpy as np
 
-    np.savez(folder / f"{name}.npz", **{key: t.detach().cpu().numpy() for key, t in tensors.items()})
+    path = folder / f"{name}.npz"
+    with fragment_output(path):
+        np.savez(path, **{key: t.detach().cpu().numpy() for key, t in tensors.items()})
 
 
 def fragment_mesh(folder: Path | None, name: str, mesh: Any) -> None:
     if folder:
-        vertices, faces = mesh.read()
-        fragment_snapshot(folder, name, vertices=vertices, faces=faces)
+        with fragment_output(folder / name):
+            vertices, faces = mesh.read()
+            fragment_snapshot(folder, name, vertices=vertices, faces=faces)
 
 
 def fill_after_remesh_perimeter() -> float:
@@ -685,13 +698,14 @@ class _Glb:
         dump = None
         dump_root = os.environ.get("PIXAL3D_FRAGMENT_DUMP")
         if dump_root:
-            Path(dump_root).mkdir(parents=True, exist_ok=True)
-            dump = Path(tempfile.mkdtemp(prefix="geometry-", dir=dump_root))
-            (dump / "settings.json").write_text(json.dumps({
-                "out_path": self.out_path, "resolution": self.resolution, "decimation_target": self.decimation_target,
-                "fill_perimeter": fill_after_remesh_perimeter(),
-            }, indent=2), encoding="utf-8")
-            fragment_snapshot(dump, "01-decoded", vertices=decoded_vertices, faces=decoded_faces)
+            with fragment_output(Path(dump_root)):
+                Path(dump_root).mkdir(parents=True, exist_ok=True)
+                dump = Path(tempfile.mkdtemp(prefix="geometry-", dir=dump_root))
+                (dump / "settings.json").write_text(json.dumps({
+                    "out_path": self.out_path, "resolution": self.resolution, "decimation_target": self.decimation_target,
+                    "fill_perimeter": fill_after_remesh_perimeter(),
+                }, indent=2), encoding="utf-8")
+                fragment_snapshot(dump, "01-decoded", vertices=decoded_vertices, faces=decoded_faces)
 
         aabb = torch.tensor(np.array(AABB), dtype=torch.float32, device='cuda')
         grid_size = torch.tensor([self.resolution] * 3, dtype=torch.int32, device='cuda')

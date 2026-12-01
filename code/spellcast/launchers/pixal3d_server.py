@@ -977,10 +977,11 @@ def drop_inner_shells() -> None:
         removed = int(drop.sum())
         if dump:
             pixal3d_glb.fragment_snapshot(dump, "shell-mask", removed=drop)
-            (dump / "classifier.json").write_text(json.dumps({
-                **info, "removed": removed, "point_threshold": pixal3d_guard.CAVITY_POINT_ESCAPE,
-                "shell_threshold": pixal3d_guard.CAVITY_SHARE,
-            }, indent=2), encoding="utf-8")
+            with pixal3d_glb.fragment_output(dump / "classifier.json"):
+                (dump / "classifier.json").write_text(json.dumps({
+                    **info, "removed": removed, "point_threshold": pixal3d_guard.CAVITY_POINT_ESCAPE,
+                    "shell_threshold": pixal3d_guard.CAVITY_SHARE,
+                }, indent=2), encoding="utf-8")
         hollow = sum(n for n, _ in info.get("hollows", []))
         spared = f"; kept {hollow:,} faces of a hollow that opens to the outside" if hollow else ""
         if info.get("joined_error"):
@@ -1012,7 +1013,8 @@ def drop_inner_shells() -> None:
             return outer_only(new_vertices, new_faces, (vertices, faces), kwargs.get("bvh"), fragment_dump)
         except Exception as exc:   # a clean-up must never cost the mesh
             if fragment_dump:
-                (fragment_dump / "classifier-error.txt").write_text(str(exc), encoding="utf-8")
+                with pixal3d_glb.fragment_output(fragment_dump / "classifier-error.txt"):
+                    (fragment_dump / "classifier-error.txt").write_text(str(exc), encoding="utf-8")
             print(f"[spellcast] Note: could not look for the hidden inner copy of the surface "
                   f"({type(exc).__name__}: {exc}); the mesh keeps it.", flush=True)
             return new_vertices, new_faces

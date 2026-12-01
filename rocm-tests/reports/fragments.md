@@ -18,9 +18,9 @@ Counts and distances above come from `rocm-tests/parity/parity.json`. Its count 
 
 Set `PIXAL3D_FRAGMENT_DUMP` to a scratch directory. Each geometry call gets a separate `geometry-*` folder, including retries. `_Glb._geometry` in `pixal3d_glb.py` captures decoded rows and the shell cut, simplify, non-manifold repair, small-component filter and final pre-UV stages. The installed remesh wrapper in `pixal3d_server.py` captures raw dual-contouring output before the cut. `shell-mask.npz` is indexed in that raw face order.
 
-The classifier records each tested shell's face count, full-precision fraction of points seeing out, keep decision, overall removal plan and any classifier fallback in `classifier.json`. The corresponding `rays-<piece>.npz` holds the sampled origins, shared directions and hit/miss results. Shells discarded by the size gate or judged by signed volume alone receive no cavity rays. A point sees out if at least one of its 1,024 rays escapes. A shell is classified as a hollow if at least 70% of its sampled points see out.
+The classifier records each tested shell's face count, full-precision fraction of points seeing out, keep decision, overall removal plan and any joined-shell fallback in `classifier.json`. A whole-classifier fallback writes `classifier-error.txt`. The corresponding `rays-<piece>.npz` holds the sampled origins, shared directions and hit/miss results. Small candidate components bypass the cavity vote, as do shells judged by signed volume alone. A point sees out if at least one of its 1,024 rays escapes. A shell is classified as a hollow if at least 70% of its sampled points see out.
 
-Capture sites are `pixal3d_glb.py:679` (decoded through pre-UV), `pixal3d_server.py:1010` (raw remesh), `pixal3d_server.py:779` (individual rays) and `pixal3d_server.py:897` (shell votes).
+Capture sites are `pixal3d_glb.py:692` (decoded through pre-UV), `pixal3d_server.py:1011` (raw remesh), `pixal3d_server.py:779` (individual rays) and `pixal3d_server.py:897` (shell votes). Failed diagnostic writes are logged separately so a full disk cannot trigger the classifier's fallback and change which faces it removes. The host runner flags incomplete captures.
 
 ## CPU findings
 
@@ -46,7 +46,7 @@ On the smaller triangle the ray determinant is `2.5e-7`. The signed `1e-6` denom
 |---|---|
 | Launcher geometry suite, `code/tests/test_pixal3d_glb.py` | 30 passed with the GPU hidden |
 | Capture and replay with the launcher's CPU stand-ins | 2 passed, identical GLB with dump on/off, all seven snapshots identical on replay |
-| `rocm-tests/tools/frag_test.py` | 4 passed, including a cut that splits one parent while the total stays constant |
+| `rocm-tests/tools/frag_test.py` | 5 passed, including a split with no net change in piece count and a failed probe write that preserves the ray vote |
 
 Embree was installed in `projects/gpu-jobs/fragments/cpu-deps` with `code/venvs/pixal3d/bin/python -m pip install --no-deps --target projects/gpu-jobs/fragments/cpu-deps embreex==4.4.0.post1`. The integration test and its log are in the same scratch root. The production venv and wheels have received no installs from this task.
 

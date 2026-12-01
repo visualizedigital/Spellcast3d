@@ -29,6 +29,10 @@ if [[ $phase == capture ]]; then
     test -s "$made/mesh/mesh.glb"
     mkdir -p "$run/amd/$prop-1536/mesh"
     cp --reflink=auto "$made/mesh/mesh.glb" "$run/amd/$prop-1536/mesh/"
+    if grep -Fq '[spellcast] Fragment dump failed' "$run/launcher.log"; then
+        echo "Incomplete capture, see $run/launcher.log" >&2
+        exit 1
+    fi
     # A retry may have left an incomplete first dump. Only a completed geometry has 07-pre-uv.
     captures=("$run"/launcher/geometry-*/07-pre-uv.npz)
     if [[ ${#captures[@]} != 1 || ! -f ${captures[0]} ]]; then
@@ -64,6 +68,10 @@ if [[ $phase == replay ]]; then
         esac
         "${limited[@]}" "$py" "$tool" replay "$dump" --out "$series/$mode" "${options[@]}" \
             > "$series/$mode.log" 2>&1 || { echo "$mode failed (see $series/$mode.log)" >&2; status=1; }
+        if grep -Fq '[spellcast] Fragment dump failed' "$series/$mode.log"; then
+            echo "Incomplete $mode capture, see $series/$mode.log" >&2
+            status=1
+        fi
     done
     mkdir -p "$series/parity"
     "${limited[@]}" "$py" rocm-tests/tools/parity_compare.py "$run/amd" rocm-tests/nvidia \

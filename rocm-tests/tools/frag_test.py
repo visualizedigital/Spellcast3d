@@ -1,15 +1,32 @@
 """Small CPU regression fixtures for frag_replay, including a two-sided ray check."""
 import json
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
-from frag_replay import components, cpu_rays, cut_splits
+from frag_replay import ROOT, components, cpu_rays, cut_splits
 
 
 class FragmentTests(unittest.TestCase):
+    def test_failed_probe_write_preserves_ray_vote(self):
+        import torch
+        sys.path.insert(0, str(ROOT / "code/spellcast/launchers"))
+        from pixal3d_server import escape_share
+
+        class Rays:
+            def ray_hits(self, origins, towards):
+                return towards[:, 0] > 0
+
+        points = torch.zeros((3, 3))
+        baseline = escape_share(Rays(), points, 16, torch.Generator().manual_seed(0))
+        with TemporaryDirectory() as tmp, patch("numpy.savez", side_effect=OSError("synthetic disk full")):
+            captured = escape_share(Rays(), points, 16, torch.Generator().manual_seed(0), dump=Path(tmp))
+        self.assertTrue(torch.equal(captured, baseline))
+
     def test_welded_seams_and_unused_vertices(self):
         # Two triangles touch only at a corner split by a UV seam. The last vertex has no faces.
         vertices = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0.0000002, 0, 0], [-1, 0, 0], [0, -1, 0],
