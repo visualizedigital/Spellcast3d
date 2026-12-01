@@ -1,0 +1,191 @@
+diff --git a/flex_gemm/kernels/triton/spconv/config.py b/flex_gemm/kernels/triton/spconv/config.py
+index f975c7d..8929ef7 100644
+--- a/flex_gemm/kernels/triton/spconv/config.py
++++ b/flex_gemm/kernels/triton/spconv/config.py
+@@ -2,7 +2,7 @@ import triton
+ from ..utils import get_autotune_config
+ 
+ 
+-allow_tf32 = True
++allow_tf32 = False  # ROCm: AMD Triton supports only ieee input precision (no tf32)
+ 
+ 
+ autotune_config = get_autotune_config(
+diff --git a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_implicit_gemm.py b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_implicit_gemm.py
+index 1e95fe0..79d65cd 100644
+--- a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_implicit_gemm.py
++++ b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_implicit_gemm.py
+@@ -64,7 +64,7 @@ def sparse_submanifold_conv_bwd_input_implicit_gemm_kernel(
+         weight_block = tl.load(weight_ptr, mask=k_mask[:, None], other=0.0)
+         # Accumulate along the K dimension.
+         accumulator = tl.dot(grad_output_block, weight_block, accumulator,
+-                             input_precision='tf32' if allow_tf32 else 'ieee')                              # (B1, B2)
++                             input_precision='ieee')                              # (B1, B2)
+     c = accumulator.to(grad_output.type.element_ty)
+                 
+     # Write back the block of the output matrix with masks.
+@@ -137,7 +137,7 @@ def sparse_submanifold_conv_bwd_weight_implicit_gemm_kernel(
+         input_block = tl.load(input_ptr, mask=input_offset_n[:, :, None] != 0xffffffff, other=0.0).reshape(BK, BV * BCi)
+         # Accumulate along the K dimension.
+         accumulator = tl.dot(grad_output_block, input_block, accumulator,
+-                             input_precision='tf32' if allow_tf32 else 'ieee')                  # (B1, B2)
++                             input_precision='ieee')                  # (B1, B2)
+         # Advance pointers.
+         grad_output_ptr += BK * Co
+         neighbor_ptr += BK * V
+diff --git a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_implicit_gemm_splitk.py b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_implicit_gemm_splitk.py
+index 1a574bb..950d69e 100644
+--- a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_implicit_gemm_splitk.py
++++ b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_implicit_gemm_splitk.py
+@@ -73,7 +73,7 @@ def sparse_submanifold_conv_bwd_input_implicit_gemm_splitk_kernel(
+         weight_block = tl.load(weight_ptr, mask=k_mask[:, None], other=0.0)
+         # Accumulate along the K dimension.
+         accumulator = tl.dot(grad_output_block, weight_block, accumulator,
+-                             input_precision='tf32' if allow_tf32 else 'ieee')                              # (B1, B2)
++                             input_precision='ieee')                              # (B1, B2)
+                 
+     # Write back the block of the output matrix with masks.
+     grad_input_offset_n = block_id_n * B1 + tl.arange(0, B1)
+@@ -149,7 +149,7 @@ def sparse_submanifold_conv_bwd_weight_implicit_gemm_splitk_kernel(
+         input_block = tl.load(input_ptr, mask=input_offset_n[:, :, None] != 0xffffffff, other=0.0).reshape(BK, BV * BCi)
+         # Accumulate along the K dimension.
+         accumulator = tl.dot(grad_output_block, input_block, accumulator,
+-                             input_precision='tf32' if allow_tf32 else 'ieee')                  # (B1, B2)
++                             input_precision='ieee')                  # (B1, B2)
+         # Advance pointers.
+         grad_output_ptr += BK * Co
+         neighbor_ptr += BK * V
+diff --git a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_masked_implicit_gemm.py b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_masked_implicit_gemm.py
+index ed9ff54..c5e5b46 100644
+--- a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_masked_implicit_gemm.py
++++ b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_masked_implicit_gemm.py
+@@ -83,7 +83,7 @@ def sparse_submanifold_conv_bwd_input_masked_implicit_gemm_kernel(
+         weight_block = tl.load(weight_ptr, mask=k_mask[:, None], other=0.0)
+         # Accumulate along the K dimension.
+         accumulator = tl.dot(grad_output_block, weight_block, accumulator,
+-                             input_precision='tf32' if allow_tf32 else 'ieee')                              # (B1, B2)
++                             input_precision='ieee')                              # (B1, B2)
+     c = accumulator.to(grad_output.type.element_ty)
+                 
+     # Write back the block of the output matrix with masks.
+@@ -159,7 +159,7 @@ def sparse_submanifold_conv_bwd_weight_masked_implicit_gemm_kernel(
+         grad_output_block = tl.load(grad_output_ptr, mask=mask[None, :], other=0.0)
+         # Accumulate along the K dimension.
+         accumulator = tl.dot(grad_output_block, input_block, accumulator,
+-                             input_precision='tf32' if allow_tf32 else 'ieee')                      # (B1, B2)
++                             input_precision='ieee')                      # (B1, B2)
+         # Advance pointers.
+         valid_signal_i_ptr += BK
+         valid_signal_o_ptr += BK
+diff --git a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_masked_implicit_gemm_splitk.py b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_masked_implicit_gemm_splitk.py
+index ffc7984..9608c4e 100644
+--- a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_masked_implicit_gemm_splitk.py
++++ b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_bwd_masked_implicit_gemm_splitk.py
+@@ -93,7 +93,7 @@ def sparse_submanifold_conv_bwd_input_masked_implicit_gemm_splitk_kernel(
+         weight_block = tl.load(weight_ptr, mask=k_mask[:, None], other=0.0)
+         # Accumulate along the K dimension.
+         accumulator = tl.dot(grad_output_block, weight_block, accumulator,
+-                             input_precision='tf32' if allow_tf32 else 'ieee')                              # (B1, B2)
++                             input_precision='ieee')                              # (B1, B2)
+                 
+     # Write back the block of the output matrix with masks.
+     grad_input_offset_n = offset_sorted_n
+@@ -172,7 +172,7 @@ def sparse_submanifold_conv_bwd_weight_masked_implicit_gemm_splitk_kernel(
+         grad_output_block = tl.load(grad_output_ptr, mask=mask[None, :], other=0.0)
+         # Accumulate along the K dimension.
+         accumulator = tl.dot(grad_output_block, input_block, accumulator,
+-                             input_precision='tf32' if allow_tf32 else 'ieee')                      # (B1, B2)
++                             input_precision='ieee')                      # (B1, B2)
+         # Advance pointers.
+         valid_signal_i_ptr += BK
+         valid_signal_o_ptr += BK
+diff --git a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_implicit_gemm.py b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_implicit_gemm.py
+index 0f741b2..5a8a831 100644
+--- a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_implicit_gemm.py
++++ b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_implicit_gemm.py
+@@ -67,7 +67,7 @@ def sparse_submanifold_conv_fwd_implicit_gemm_kernel(
+         weight_block = tl.load(weight_ptr, mask=k_mask[:, None], other=0.0)
+         # Accumulate along the K dimension.
+         accumulator = tl.dot(input_block, weight_block, accumulator,
+-                             input_precision='tf32' if allow_tf32 else 'ieee')                  # (B1, B2)
++                             input_precision='ieee')                  # (B1, B2)
+         # Advance the pointers to the next Ci block.
+         weight_ptr += min(BK, Ci - bk * BK)
+     c = accumulator.to(input.type.element_ty)
+diff --git a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_implicit_gemm_splitk.py b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_implicit_gemm_splitk.py
+index 087533e..22b1d91 100644
+--- a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_implicit_gemm_splitk.py
++++ b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_implicit_gemm_splitk.py
+@@ -72,7 +72,7 @@ def sparse_submanifold_conv_fwd_implicit_gemm_splitk_kernel(
+         weight_block = tl.load(weight_ptr, mask=k_mask[:, None], other=0.0)
+         # Accumulate along the K dimension.
+         accumulator = tl.dot(input_block, weight_block, accumulator,
+-                             input_precision='tf32' if allow_tf32 else 'ieee')                  # (B1, B2)
++                             input_precision='ieee')                  # (B1, B2)
+         # Advance the pointers to the next Ci block.
+         weight_ptr += min(BK, Ci - bk * BK)
+             
+diff --git a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_masked_implicit_gemm.py b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_masked_implicit_gemm.py
+index 3216968..ba34a29 100644
+--- a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_masked_implicit_gemm.py
++++ b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_masked_implicit_gemm.py
+@@ -85,7 +85,7 @@ def sparse_submanifold_conv_fwd_masked_implicit_gemm_kernel(
+         weight_block = tl.load(weight_ptr, mask=k_mask[:, None], other=0.0)
+         # Accumulate along the K dimension.
+         accumulator = tl.dot(input_block, weight_block, accumulator,
+-                             input_precision='tf32' if allow_tf32 else 'ieee')                      # (B1, B2)
++                             input_precision='ieee')                      # (B1, B2)
+     c = accumulator.to(input.type.element_ty)
+             
+     # add bias
+diff --git a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk.py b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk.py
+index f684a6e..5cb094f 100644
+--- a/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk.py
++++ b/flex_gemm/kernels/triton/spconv/sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk.py
+@@ -91,7 +91,7 @@ def sparse_submanifold_conv_fwd_masked_implicit_gemm_splitk_kernel(
+         weight_block = tl.load(weight_ptr, mask=k_mask[:, None], other=0.0)
+         # Accumulate along the K dimension.
+         accumulator = tl.dot(input_block, weight_block, accumulator,
+-                             input_precision='tf32' if allow_tf32 else 'ieee')                      # (B1, B2)
++                             input_precision='ieee')                      # (B1, B2)
+             
+     # add bias
+     if bias is not None and block_id_k == 0:
+diff --git a/pyproject.toml b/pyproject.toml
+index 5f50b71..6fcded6 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
+ 
+ [project]
+ name = "flex_gemm"
+-version = "0.0.1"
++version = "0.0.1+rocm"
+ description = "A Cross-Platform Backend for High-Performance Sparse Convolutions"
+ requires-python = ">=3.8"
+ readme = "README.md"
+diff --git a/setup.py b/setup.py
+index 6094921..970111b 100644
+--- a/setup.py
++++ b/setup.py
+@@ -22,7 +22,9 @@ else:
+ if not IS_HIP:
+     cc_flag = ["--use_fast_math"]
+ else:
+-    archs = os.getenv("GPU_ARCHS", "native").split(";")
++    # ROCm: torch's BuildExtension already passes --offload-arch for each PYTORCH_ROCM_ARCH entry; GPU_ARCHS, when
++    # set, adds more ("native" is not usable under WSL2, where the build may not see the card).
++    archs = [a for a in os.getenv("GPU_ARCHS", "").split(";") if a]
+     cc_flag = [f"--offload-arch={arch}" for arch in archs]
+ 
+ if platform.system() == "Windows":
+@@ -37,6 +39,9 @@ else:
+         "cxx": ["-O3", "-std=c++17", f"-D_GLIBCXX_USE_CXX11_ABI={cxx11_abi}"],
+         "nvcc": ["-O3", "-std=c++17"] + cc_flag,
+     }
++    if IS_HIP:
++        # the Python's own build flags carry -g: ~9 MB of debug info for ext.cpp in the extension otherwise
++        extra_compile_args["cxx"].append("-g0")
+ 
+ setup(
+     name="flex_gemm",
