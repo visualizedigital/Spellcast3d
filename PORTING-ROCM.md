@@ -1,10 +1,18 @@
 # Spellcast3D on ROCm (AMD) — handoff doc
 
-Local port of Spellcast3D to run on an **AMD RX 9070 XT (gfx1201) under WSL2**, for making assets for
-a game project. Branch `rocm` here and in `code/pixal3d`. Local only: nothing is pushed (Spellcast3D is AGPL;
-if this is ever published, it goes to a public fork with the source).
+Port of Spellcast3D to run on an **AMD RX 9070 XT (gfx1201) under WSL2**, for making assets for
+a game project. Spellcast3D is AGPL; the port is public on branch `rocm` of three forks:
 
-Reviewed: 2026-11-30
+| Repo | Fork | Based on |
+|---|---|---|
+| Spellcast3D | https://github.com/visualizedigital/Spellcast3d | IgorAherne/Spellcast3d `1fab2d3` |
+| Pixal3D (`code/pixal3d`) | https://github.com/visualizedigital/Pixal3D | IgorAherne/Pixal3D `e883514` |
+| Hi3D (`code/hi3d`) | https://github.com/visualizedigital/Hi3Dv1.0 | IgorAherne/Hi3Dv1.0 `5213112` |
+
+`.gitmodules` points `code/pixal3d` and `code/hi3d` at those forks' `rocm` branches. The test pictures in
+`rocm-tests/` are credited in `rocm-tests/ATTRIBUTION.md`.
+
+Reviewed: 2026-12-01
 
 ## Platform recipe (proven)
 
