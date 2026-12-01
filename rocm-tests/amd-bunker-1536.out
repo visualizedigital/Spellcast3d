@@ -1,0 +1,14 @@
+ready after 10 s
+batch 202 {"batch_id":"a96c1628","order":["bunker-1536"],"parts":[{"key":"cutout","label":"Removing the background","start":0.0,"end":0.03},{"key":"camera","label":"Estimating the camera angle","start":0.03,"end":0.05},{"key":"features","label":"Reading the picture","start":0.05,"end":0.06},{"key":"ss","label
+     0s {"state": "running", "part": null, "error": null}
+     5s {"state": "running", "part": {"key": "cutout", "index": 0, "count": 11, "label": "Removing the background", "position": 1, "of": 1}, "error": null}
+    10s {"state": "running", "part": {"key": "features", "index": 2, "count": 11, "label": "Reading the picture", "position": 1, "of": 1}, "error": null}
+    15s {"state": "running", "part": {"key": "ss", "index": 3, "count": 11, "label": "Blocking out the shape", "position": 1, "of": 1}, "error": null}
+    23s {"state": "running", "part": {"key": "cond_lr", "index": 4, "count": 11, "label": "Preparing the shape", "position": 1, "of": 1}, "error": null}
+    28s {"state": "running", "part": {"key": "upsample", "index": 6, "count": 11, "label": "Sculpting the shape", "position": 1, "of": 1}, "error": null}
+    33s {"state": "running", "part": {"key": "hr", "index": 8, "count": 11, "label": "Refining shape details", "position": 1, "of": 1}, "error": null}
+   105s {"state": "running", "part": {"key": "tex", "index": 9, "count": 11, "label": "Painting the texture", "position": 1, "of": 1}, "error": null}
+   144s {"state": "running", "part": {"key": "finish", "index": 10, "count": 11, "label": "Building the 3D mesh", "position": 1, "of": 1}, "error": null}
+   186s {"state": "done", "part": null, "error": null}
+{"batch_id": "a96c1628", "state": "done", "cancelling": false, "seq": 152, "seconds": 190.6, "part": null, "current": null, "loading": null, "items": {"bunker-1536": {"state": "done", "part": "finish", "parts_done": 11, "fraction": 1.0, "message": "", "step": 0, "total": 0, "result": {"glb_path": "/home/ryan/spellcast3d-rocm/projects/rocm-test/bunker-1536/mesh/mesh.glb", "seconds": 154.2, "seed": 42, "mode": "single", "views": 1, "warning": null, "ss_retries": 0, "resolution": 1536, "slow": [], "resumed": false}}}, "error": null}
+total 186 s; glb exists True

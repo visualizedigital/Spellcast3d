@@ -100,6 +100,22 @@ each behind a backend switch. Validate each swapped layer against a dense `conv3
 - [ ] Instant Meshes (CPU) — likely works as is
 - [ ] LATO.2 / TriFlow need `spconv` / `torchsparse`: no ROCm ports exist
 
+## Parity with NVIDIA (2026-12-01)
+
+Upstream Spellcast3D `1fab2d3`, unmodified, on a RunPod RTX 4090 (driver 570, full NVIDIA path: flash_attn,
+SageAttention, int8), against this port on the RX 9070 XT; same pictures, seed 42, 1536, through the same launcher
+driver. Results: `rocm-tests/parity/` (`parity.json`, a two-row render per prop), NVIDIA logs in `rocm-tests/nvidia/`.
+
+- **Same models, same shapes.** Mean surface distance AMD vs NVIDIA 0.15-0.32 % of the bounding-box diagonal on all
+  eight props (p95 under 0.75 %); the renders show the same parts, including the same guesses about unseen sides.
+- **AMD's Pixal3D path leaves more loose fragments** (barn 85 pieces vs 2, silos 59 vs 10, bunker 217 vs 178).
+  Hi3D is one piece on both. Cause not yet known (SDPA / bf16 instead of flash_attn / int8 is the suspect)
+- **Speed, per prop:** Pixal3D 1536 2-5x slower (heavy drone 102 vs 47 s, barn 324 vs 63 s); Hi3D 2.6-6x slower
+  (227 vs 87 s drone; buildings 941-1,367 vs 216-232 s). Hi3D's buildings need 19-21 GB on the 4090, more than
+  the 9070 XT's 16 GB, so their decodes spill into shared memory (barn pass 3: 492 s) and the desktop lags
+- [ ] Find why AMD's Pixal3D meshes have more loose fragments
+- [ ] Hi3D on 16 GB: smaller decode slabs or the engine's memory ladder, so big props do not spill
+
 ## Known facts
 
 - An earlier TRELLIS.2 ROCm setup on this machine (the Cardboard-box-a forks above) is the reference build.

@@ -1,0 +1,69 @@
+[spellcast] Starting Pixal3D from /root/spellcast3d/code/pixal3d on 127.0.0.1:7931 (attention flash_attn). Its models are read from disk when a 3D model needs them.
+[SPARSE] Conv backend: flex_gemm; Attention backend: flash_attn; one sequence's full self-attention: SageAttention (PIXAL3D_SAGE)
+[spellcast] Read 5,807 MB of GPU libraries, compiled kernels and the first AI models into the file cache in 3.7 s, ahead of the first 3D model.
+[ATTENTION] Using backend: flash_attn; full self-attention: SageAttention (PIXAL3D_SAGE)
+[spellcast] Pixal3D is ready.
+* Running on local URL:  http://127.0.0.1:7931
+* To create a public link, set `share=True` in `launch()`.
+[spellcast] Batch d2b5d607: 1 of 1 props to make
+[spellcast] Mesh for bunker-hi3d: /root/spellcast3d/projects/rocm-test/bunker-hi3d/reference.png (quality 1536, seed 42, detail 300000, texture 4096)
+[spellcast] Picture: 1254x1254 px, background removed
+/root/spellcast3d/code/venvs/pixal3d/lib/python3.11/site-packages/timm/models/layers/__init__.py:48: FutureWarning: Importing from timm.models.layers is deprecated, please import via timm.layers
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.layers", FutureWarning)
+/root/spellcast3d/code/venvs/pixal3d/lib/python3.11/site-packages/timm/models/registry.py:4: FutureWarning: Importing from timm.models.registry is deprecated, please import via timm.models
+  warnings.warn(f"Importing from {__name__} is deprecated, please import via timm.models", FutureWarning)
+[spellcast] Read the background removal model from disk in 1.0 s (0.88 GB)
+[spellcast] Cut out at 1254x1254 px; the prop's square of 1226 px brought to 1024 px
+[spellcast] Read the camera model from disk in 0.9 s (1.31 GB)
+[spellcast] Read the picture model from disk in 0.4 s (1.21 GB)
+[EXACT] ss: the original's arithmetic (PIXAL3D_COARSE_EXACT)
+[FUSED] the flows' blocks run fused elementwise kernels (PIXAL3D_FUSED: rounded)
+[SAGE] the tuned CUDA kernel serves, as timed on this card when Spellcast3D was installed (21,504 tokens 9.84 -> 8.56 ms (-13.0 %), 8,192 tokens 1.45 -> 1.26 ms (-12.8 %))
+[SAGE] the int8 P.V kernel serves the detail flows' blocks, as timed on this card when Spellcast3D was installed (21,504 tokens 9.11 -> 7.36 ms (-19.1 %), 8,192 tokens 1.45 -> 1.22 ms (-15.7 %))
+[SAGE] the flows' full self-attention runs SageAttention: sageattn_qk_int8_pv_fp16_cuda (per_warp, fp16+fp32), the tuned kernel (qk_int8_sv_f16_accum_f16_attn_inst_buf_sc3d) (PIXAL3D_SAGE)
+[spellcast] Read the rough shape model from disk in 0.9 s (2.72 GB)
+[spellcast] Read the rough shape decoder from disk in 0.0 s (0.15 GB)
+[spellcast] Blocked-out shape 1/3 (default settings, 2 s): 13% of its columns reach the edge of the grid, 0% solid from it (limits 30% and 30%).
+[PROJ-CACHE] ss bunker-hi3d: proj_linear's answers kept across the conditional steps in 30 of 30 blocks (360 MiB), dropped
+[spellcast] Read the Hi3D picture model from disk in 0.4 s (1.22 GB)
+[spellcast] Read the Hi3D picture model (CLIP) from disk in 0.2 s (1.21 GB)
+[INT8] the flows' token-sized linears can run as int8 GEMMs: int8mm: Triton int8 GEMMs, the epilogue fused (PIXAL3D_INT8)
+[INT8] Hi3D's Sparc3DTransformer (policy rows): qkv x24, out x24, xq x24, xout x24, mlp x24 as int8 GEMMs (int8mm: Triton int8 GEMMs, the epilogue fused; PIXAL3D_INT8), 3,505 -> 2,079 MiB of weights
+[spellcast] Read the Hi3D shape model from disk in 4.2 s (3.68 GB)
+[HI3D] the transformer's self- and cross-attention run int8 (q, k) with fp16 P.V (PIXAL3D_SAGE)
+[spellcast] Read the Hi3D mesh decoder from disk in 1.3 s (0.38 GB)
+[HI3D] pass 1: 1,204,106 points decoded in 2.4 s, 2,388,814 faces in 0.2 s (card 3,852 MiB of 22,764, page-locked RAM 0 MiB)
+[INT8] Hi3D's Sparc3DTransformer (policy rows): qkv x24, out x24, xq x24, xout x24, mlp x24 as int8 GEMMs (int8mm: Triton int8 GEMMs, the epilogue fused; PIXAL3D_INT8), 3,505 -> 2,079 MiB of weights
+[spellcast] Read the Hi3D detail model from disk in 0.4 s (3.68 GB)
+[spellcast] Read the Hi3D mesh decoder from disk in 1.1 s (0.38 GB)
+[HI3D] pass 2: 5,392,027 points decoded in 2.6 s, 10,629,030 faces in 0.8 s (card 15,874 MiB of 22,742, page-locked RAM 0 MiB)
+[INT8] Hi3D's Sparc3DTransformer (policy rows): qkv x24, out x24, xq x24, xout x24, mlp x24 as int8 GEMMs (int8mm: Triton int8 GEMMs, the epilogue fused; PIXAL3D_INT8), 3,505 -> 2,079 MiB of weights
+[spellcast] Read the Hi3D detail model from disk in 0.4 s (3.68 GB)
+[spellcast] Read the Hi3D mesh decoder from disk in 1.3 s (0.38 GB)
+[HI3D] pass 3: 6,636,173 points decoded in 3.8 s, 13,139,688 faces in 1.2 s (card 19,298 MiB of 22,742, page-locked RAM 0 MiB)
+[HI3D] the mesh: 1,998,852 faces of 6,569,015 points (2.3 s)
+[spellcast] Read the shape encoder from disk in 0.1 s (0.71 GB)
+[SPARSE] splitk (2^21, 128, 128, 27): the calibrated choice of (2^20, 128, 128, 27) (not tuned)
+[SPARSE] masked (13, 128, 128, 27, True, 'torch.float16', 'torch.float16', 'torch.float16', 'torch.uint32', 'torch.int64', 'torch.float16'): the calibrated choice of (14, 128, 128, 27, True, 'torch.float16', 'torch.float16', 'torch.float16', 'torch.uint32', 'torch.int64', 'torch.float16') (not tuned)
+[SPARSE] masked (21, 128, 128, 27, True, 'torch.float16', 'torch.float16', 'torch.float16', 'torch.uint32', 'torch.int64', 'torch.float16'): the calibrated choice of (20, 128, 128, 27, True, 'torch.float16', 'torch.float16', 'torch.float16', 'torch.uint32', 'torch.int64', 'torch.float16') (not tuned)
+[SPARSE] masked (9, 256, 256, 27, True, 'torch.float16', 'torch.float16', 'torch.float16', 'torch.uint32', 'torch.int64', 'torch.float16'): the calibrated choice of (12, 256, 256, 27, True, 'torch.float16', 'torch.float16', 'torch.float16', 'torch.uint32', 'torch.int64', 'torch.float16') (not tuned)
+[spellcast] Read the picture detail model from disk in 0.4 s (0.00 GB)
+[SAGE] tex: 30 of 30 blocks on the int8 P.V kernel
+[INT8] ElasticSLatFlowModel (tex, policy detail): 150 int8 layers read pre-quantised from the install's copy (int8mm: Triton int8 GEMMs, the epilogue fused; PIXAL3D_INT8), 1,557 MiB of weights
+[spellcast] Read the texture model from disk in 0.3 s (1.63 GB)
+[INT8] the group-scaled layers run pixal3d_kernels' sm_80 GEMM where the install chose it (8192x1536.gelu.int8 tile 4; PIXAL3D_INT8_GEMM)
+[PROJ-CACHE] tex bunker-hi3d: proj_linear's answers kept across the conditional steps in 30 of 30 blocks (4,217 MiB), dropped
+[spellcast] Read the texture decoder from disk in 0.1 s (0.95 GB)
+[SPARSE] masked (13, 128, 512, 27, True, 'torch.float16', 'torch.float16', 'torch.float16', 'torch.uint32', 'torch.int64', 'torch.float16'): the calibrated choice of (14, 128, 512, 27, True, 'torch.float16', 'torch.float16', 'torch.float16', 'torch.uint32', 'torch.int64', 'torch.float16') (not tuned)
+[SPARSE] masked (12, 128, 512, 27, True, 'torch.float16', 'torch.float16', 'torch.float16', 'torch.uint32', 'torch.int64', 'torch.float16'): the calibrated choice of (14, 128, 512, 27, True, 'torch.float16', 'torch.float16', 'torch.float16', 'torch.uint32', 'torch.int64', 'torch.float16') (not tuned)
+[SPARSE] masked (10, 128, 512, 27, True, 'torch.float16', 'torch.float16', 'torch.float16', 'torch.uint32', 'torch.int64', 'torch.float16'): the calibrated choice of (14, 128, 512, 27, True, 'torch.float16', 'torch.float16', 'torch.float16', 'torch.uint32', 'torch.int64', 'torch.float16') (not tuned)
+/root/spellcast3d/code/venvs/pixal3d/lib/python3.11/site-packages/cumesh/remeshing.py:244: UserWarning: Using torch.cross without specifying the dim arg is deprecated.
+Please either pass the dim explicitly or simply use torch.linalg.cross.
+The default value of dim will change to agree with that of linalg.cross in a future release. (Triggered internally at /pytorch/aten/src/ATen/native/Cross.cpp:63.)
+  normals0 = torch.cross(mesh_vertices[atempt_triangles_0[:, 1]] - mesh_vertices[atempt_triangles_0[:, 0]], mesh_vertices[atempt_triangles_0[:, 2]] - mesh_vertices[atempt_triangles_0[:, 0]])
+[spellcast] Removed the hidden inner copy of the surface: 4,029,852 of 5,482,572 faces (74%; 4,029,852 as separate pieces; none that can be seen from outside; 0 s).
+[spellcast] Closed 45 small holes the remesh left (fans up to 0.06 of the box in perimeter).
+[spellcast] Joined 4,558 small UV islands onto their neighbours (2.6 s).
+[spellcast] Streak check: 0.0% of the surface runs along the camera axis (limit 15%).
+[spellcast] Mesh saved to /root/spellcast3d/projects/rocm-test/bunker-hi3d/mesh/mesh.glb in 192 s
+[spellcast] Batch d2b5d607 done: 1 of 1 props made in 232 s

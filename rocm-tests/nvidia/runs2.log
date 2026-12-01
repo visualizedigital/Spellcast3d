@@ -1,0 +1,25 @@
+=== bunker-1536 pixal3d 17:45:30
+{"batch_id": "17d5e65e", "state": "done", "cancelling": false, "seq": 146, "seconds": 56.0, "part": null, "current": null, "loading": null, "items": {"bunker-1536": {"state": "done", "part": "finish", "parts_done": 11, "fraction": 1.0, "message": "", "step": 0, "total": 0, "result": {"glb_path": "/root/spellcast3d/projects/rocm-test/bunker-1536/mesh/mesh.glb", "seconds": 28.3, "seed": 42, "mode": "single", "views": 1, "warning": null, "ss_retries": 0, "resolution": 1536, "slow": [], "resumed": false}}}, "error": null}
+total 60 s; glb exists True
+[spellcast] Read the mesh decoder from disk in 0.2 s (0.95 GB)
+[spellcast] Read the mesh decoder from disk in 0.1 s (0.95 GB)
+=== bunker-hi3d hi3d 17:46:40
+{"batch_id": "d2b5d607", "state": "done", "cancelling": false, "seq": 231, "seconds": 231.7, "part": null, "current": null, "loading": null, "items": {"bunker-hi3d": {"state": "done", "part": "finish", "parts_done": 15, "fraction": 1.0, "message": "", "step": 0, "total": 0, "result": {"glb_path": "/root/spellcast3d/projects/rocm-test/bunker-hi3d/mesh/mesh.glb", "seconds": 192.3, "seed": 42, "mode": "single", "views": 1, "warning": null, "ss_retries": 0, "resolution": 1536, "slow": [], "resumed": false}}}, "error": null}
+total 235 s; glb exists True
+[HI3D] pass 1: 1,204,106 points decoded in 2.4 s, 2,388,814 faces in 0.2 s (card 3,852 MiB of 22,764, page-locked RAM 0 MiB)
+[HI3D] pass 2: 5,392,027 points decoded in 2.6 s, 10,629,030 faces in 0.8 s (card 15,874 MiB of 22,742, page-locked RAM 0 MiB)
+[HI3D] pass 3: 6,636,173 points decoded in 3.8 s, 13,139,688 faces in 1.2 s (card 19,298 MiB of 22,742, page-locked RAM 0 MiB)
+[HI3D] the mesh: 1,998,852 faces of 6,569,015 points (2.3 s)
+=== silos-1536 pixal3d 17:50:46
+{"batch_id": "be98346c", "state": "done", "cancelling": false, "seq": 146, "seconds": 62.8, "part": null, "current": null, "loading": null, "items": {"silos-1536": {"state": "done", "part": "finish", "parts_done": 11, "fraction": 1.0, "message": "", "step": 0, "total": 0, "result": {"glb_path": "/root/spellcast3d/projects/rocm-test/silos-1536/mesh/mesh.glb", "seconds": 30.9, "seed": 42, "mode": "single", "views": 1, "warning": null, "ss_retries": 0, "resolution": 1536, "slow": [], "resumed": false}}}, "error": null}
+total 65 s; glb exists True
+[spellcast] Read the mesh decoder from disk in 0.1 s (0.95 GB)
+[spellcast] Read the mesh decoder from disk in 0.1 s (0.95 GB)
+=== silos-hi3d hi3d 17:52:01
+{"batch_id": "5a496db7", "state": "done", "cancelling": false, "seq": 231, "seconds": 216.3, "part": null, "current": null, "loading": null, "items": {"silos-hi3d": {"state": "done", "part": "finish", "parts_done": 15, "fraction": 1.0, "message": "", "step": 0, "total": 0, "result": {"glb_path": "/root/spellcast3d/projects/rocm-test/silos-hi3d/mesh/mesh.glb", "seconds": 176.7, "seed": 42, "mode": "single", "views": 1, "warning": null, "ss_retries": 0, "resolution": 1536, "slow": [], "resumed": false}}}, "error": null}
+total 220 s; glb exists True
+[HI3D] pass 1: 1,053,447 points decoded in 2.1 s, 2,068,814 faces in 0.3 s (card 3,852 MiB of 22,764, page-locked RAM 0 MiB)
+[HI3D] pass 2: 5,175,556 points decoded in 2.6 s, 10,169,346 faces in 1.8 s (card 14,266 MiB of 22,742, page-locked RAM 0 MiB)
+[HI3D] pass 3: 8,993,803 points decoded in 5.2 s, 17,642,056 faces in 4.0 s (card 20,912 MiB of 22,742, page-locked RAM 0 MiB)
+[HI3D] the mesh: 1,917,230 faces of 8,821,048 points, scaled by 0.992 into the cube (3.4 s)
+RUNS2 DONE 17:55:52

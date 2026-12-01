@@ -1,0 +1,791 @@
++ cd /root
++ '[' -d spellcast3d ']'
++ cd spellcast3d
++ git checkout -q 1fab2d3
++ git log --oneline -1
+1fab2d3 Merge pull request #12 from IgorAherne/hint-views
++ source tools/environment.sh
+++ PYTHON_RELEASE=20261124
+++ PYTHON_FILE=cpython-3.11.18+20261124-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz
+++ PYTHON_SHA256=d873f435e58d396a18858d4f52a335f1abe8cea385cb9d411ec511f958249d54
+++ PYTHON_URL=https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.11.18%2B20261124-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz
+++++ dirname tools/environment.sh
++++ cd tools/..
++++ pwd
+++ ROOT=/root/spellcast3d
+++ export PYTHONNOUSERSITE=1 PYTHONUTF8=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+++ PYTHONNOUSERSITE=1
+++ PYTHONUTF8=1
+++ PIP_DISABLE_PIP_VERSION_CHECK=1
+++ unset PYTHONPATH PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE VIRTUAL_ENV CONDAPATH PIP_REQUIRE_VIRTUALENV
++++ compgen -v CONDA_
+++ export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
+++ NO_PROXY=127.0.0.1,localhost
+++ no_proxy=127.0.0.1,localhost
+++ export GIT_TERMINAL_PROMPT=0
+++ GIT_TERMINAL_PROMPT=0
+++ '[' -z '' ']'
+++ export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory 'GIT_CONFIG_VALUE_0=*'
+++ GIT_CONFIG_COUNT=1
+++ GIT_CONFIG_KEY_0=safe.directory
+++ GIT_CONFIG_VALUE_0='*'
++++ uname -s
+++ '[' Linux '!=' Linux ']'
++++ uname -m
+++ '[' x86_64 '!=' x86_64 ']'
+++ command -v git
+++ '[' -n '' ']'
+++ PY=/root/spellcast3d/tools/python/bin/python3
+++ '[' '!' -x /root/spellcast3d/tools/python/bin/python3 ']'
+++ export PATH=/root/spellcast3d/tools/python/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
+++ PATH=/root/spellcast3d/tools/python/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
+++ /root/spellcast3d/tools/python/bin/python3 -c 'import ssl, venv'
+++ return 0
++ /root/spellcast3d/tools/python/bin/python3 --version
+Python 3.11.18
++ /root/spellcast3d/tools/python/bin/python3 -m venv code/venvs/hub
++ code/venvs/hub/bin/python -m pip install -q -r code/requirements-hub.txt
++ /root/spellcast3d/tools/python/bin/python3 code/install.py --only hub,pixal3d --yes --verbose
+Made spellcast3d-config.ini in the Spellcast3D folder: open it with Notepad to choose the image generator (Qwen-Image 2.1 or Forge Neo).
+
+
+##############################################################################
+
+   CALIBRATING FOR PERFORMANCE.
+
+   PLEASE CLOSE ANY HEAVY PROGRAMS (BLENDER, PHOTOSHOP, GAMES, VIDEOS,
+   A BROWSER WITH MANY TABS ...) UNTIL THE INSTALLATION IS DONE.
+
+   At the end of the installation, Spellcast3D measures your graphics card once,
+   so that its 3D step runs as fast as it can on it. A program that uses the
+   graphics card while it measures makes the measurement wrong (if the card is
+   busy, it waits up to 15 minutes for it to be free).
+
+##############################################################################
+
+System check:
+  Python 3.11.18 (/root/spellcast3d/tools/python/bin/python3)
+  Install folder: /root/spellcast3d
+  System: Linux 6.8.0-79-generic, glibc 2.35
+  GPU: NVIDIA GeForce RTX 4090, 24 GB, compute capability 8.9, driver 570.133.20
+  Free disk space on the disk of /root/spellcast3d 129 GB (this install needs about 55 GB)
+  Internet: pypi.org, download.pytorch.org, github.com and huggingface.co reachable
+
+==============================================================================
+ [1/2] Spellcast3D hub
+ The web page you work in. Downloads about 30 MB; takes about a minute.
+ Reason: not installed yet
+==============================================================================
+> /root/spellcast3d/code/venvs/hub/bin/python -m pip install pip==26.2.1
+Collecting pip==26.2.1
+  Downloading pip-26.2.1-py3-none-any.whl.metadata (4.6 kB)
+Downloading pip-26.2.1-py3-none-any.whl (1.8 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.8/1.8 MB 42.8 MB/s  0:00:00
+Installing collected packages: pip
+  Attempting uninstall: pip
+    Found existing installation: pip 26.3
+    Uninstalling pip-26.3:
+      Successfully uninstalled pip-26.3
+Successfully installed pip-26.2.1
+> /root/spellcast3d/code/venvs/hub/bin/python -m pip install --progress-bar raw -r /root/spellcast3d/code/tmp/requirements-hub.txt
+Requirement already satisfied: fastapi==0.141.1 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 2)) (0.141.1)
+Requirement already satisfied: uvicorn==0.53.0 in ./lib/python3.11/site-packages (from uvicorn[standard]==0.53.0->-r /root/spellcast3d/code/tmp/requirements-hub.txt (line 3)) (0.53.0)
+Requirement already satisfied: httpx==0.28.1 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 4)) (0.28.1)
+Requirement already satisfied: python-multipart==0.0.32 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 5)) (0.0.32)
+Requirement already satisfied: annotated-doc==0.0.5 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 7)) (0.0.5)
+Requirement already satisfied: annotated-types==0.8.0 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 8)) (0.8.0)
+Requirement already satisfied: anyio==4.15.1 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 9)) (4.15.1)
+Requirement already satisfied: certifi==2026.7.22 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 10)) (2026.7.22)
+Requirement already satisfied: click==8.5.0 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 11)) (8.5.0)
+Requirement already satisfied: h11==0.16.0 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 12)) (0.16.0)
+Requirement already satisfied: httpcore==1.0.9 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 13)) (1.0.9)
+Requirement already satisfied: httptools==0.8.0 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 14)) (0.8.0)
+Requirement already satisfied: idna==3.20 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 15)) (3.20)
+Requirement already satisfied: pydantic==2.13.5 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 16)) (2.13.5)
+Requirement already satisfied: pydantic_core==2.46.5 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 17)) (2.46.5)
+Requirement already satisfied: python-dotenv==1.2.3 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 18)) (1.2.3)
+Requirement already satisfied: PyYAML==6.0.3 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 19)) (6.0.3)
+Requirement already satisfied: starlette==1.7.0 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 20)) (1.7.0)
+Requirement already satisfied: typing-inspection==0.4.4 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 21)) (0.4.4)
+Requirement already satisfied: typing_extensions==4.16.0 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 22)) (4.16.0)
+Requirement already satisfied: watchfiles==1.3.0 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 23)) (1.3.0)
+Requirement already satisfied: websockets==17.1 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 24)) (17.1)
+Requirement already satisfied: uvloop==0.23.0 in ./lib/python3.11/site-packages (from -r /root/spellcast3d/code/tmp/requirements-hub.txt (line 25)) (0.23.0)
+> /root/spellcast3d/code/venvs/hub/bin/python -c "import fastapi, uvicorn, httpx, python_multipart
+print('hub packages OK: fastapi', fastapi.__version__, '| uvicorn', uvicorn.__version__)"
+hub packages OK: fastapi 0.141.1 | uvicorn 0.53.0
+Spellcast3D hub is ready (2 s).
+
+==============================================================================
+ [2/2] Pixal3D
+ Image to 3D model (needs a GTX 1060 or newer; fastest on RTX 30xx and
+ newer). Downloads about 33 GB, of which about 27 GB are AI models (not those
+ already in the models folder), and uses about 55 GB of disk (14 GB of it
+ faster-loading copies of four of the models). This can take an hour or more.
+ Hi3D, the optional finer shape, is a separate 11.4 GB download the 3D stage
+ offers.
+ Reason: not installed yet
+==============================================================================
+Downloading the source of Pixal3D (code/pixal3d) with git ...
+> /usr/bin/git -C /root/spellcast3d submodule update --init --depth 1 -- code/pixal3d
+Submodule 'pixal3d' (https://github.com/IgorAherne/Pixal3D.git) registered for path 'code/pixal3d'
+Cloning into '/root/spellcast3d/code/pixal3d'...
+Submodule path 'code/pixal3d': checked out 'e88351469e62175db6c14b864d3dea72a3111f2c'
+Downloading the source of Hi3D (code/hi3d) with git ...
+> /usr/bin/git -C /root/spellcast3d submodule update --init --depth 1 -- code/hi3d
+Submodule 'hi3d' (https://github.com/IgorAherne/Hi3Dv1.0.git) registered for path 'code/hi3d'
+Cloning into '/root/spellcast3d/code/hi3d'...
+Submodule path 'code/hi3d': checked out '5213112c21ec0268719fe27e71c18d6afddd7508'
+Pixal3D's AI models are in models/pixal3d (code/pixal3d/MODELS links there).
+> /root/spellcast3d/tools/python/bin/python3 -m venv /root/spellcast3d/code/venvs/pixal3d
+> /root/spellcast3d/code/venvs/pixal3d/bin/python -m pip install pip==26.2.1
+Collecting pip==26.2.1
+  Using cached pip-26.2.1-py3-none-any.whl.metadata (4.6 kB)
+Using cached pip-26.2.1-py3-none-any.whl (1.8 MB)
+Installing collected packages: pip
+  Attempting uninstall: pip
+    Found existing installation: pip 26.3
+    Uninstalling pip-26.3:
+      Successfully uninstalled pip-26.3
+Successfully installed pip-26.2.1
+If the download is interrupted or this window is closed, just start Spellcast3D again:
+finished downloads are kept and the rest resumes.
+> /root/spellcast3d/code/venvs/pixal3d/bin/python -m pip install --progress-bar raw torch==2.8.0+cu128 torchvision==0.23.0+cu128 torchaudio==2.8.0+cu128 --index-url https://download.pytorch.org/whl/cu128
+Looking in indexes: https://download.pytorch.org/whl/cu128
+Collecting torch==2.8.0+cu128
+  Downloading torch-2.8.0%2Bcu128-cp311-cp311-manylinux_2_28_x86_64.whl.metadata (30 kB)
+Collecting torchvision==0.23.0+cu128
+  Downloading torchvision-0.23.0%2Bcu128-cp311-cp311-manylinux_2_28_x86_64.whl.metadata (6.1 kB)
+Collecting torchaudio==2.8.0+cu128
+  Downloading torchaudio-2.8.0%2Bcu128-cp311-cp311-manylinux_2_28_x86_64.whl.metadata (7.2 kB)
+Collecting filelock (from torch==2.8.0+cu128)
+  Downloading filelock-4.2.4-py3-none-any.whl.metadata (2.0 kB)
+Collecting typing-extensions>=4.10.0 (from torch==2.8.0+cu128)
+  Using cached typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+Collecting sympy>=1.13.3 (from torch==2.8.0+cu128)
+  Downloading sympy-1.14.0-py3-none-any.whl.metadata (12 kB)
+Collecting networkx (from torch==2.8.0+cu128)
+  Downloading networkx-3.6.1-py3-none-any.whl.metadata (6.8 kB)
+Collecting jinja2 (from torch==2.8.0+cu128)
+  Downloading jinja2-3.1.6-py3-none-any.whl.metadata (2.9 kB)
+Collecting fsspec (from torch==2.8.0+cu128)
+  Downloading fsspec-2026.9.0-py3-none-any.whl.metadata (10 kB)
+Collecting nvidia-cuda-nvrtc-cu12==12.8.93 (from torch==2.8.0+cu128)
+  Downloading nvidia_cuda_nvrtc_cu12-12.8.93-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl (88.0 MB)
+Collecting nvidia-cuda-runtime-cu12==12.8.90 (from torch==2.8.0+cu128)
+  Downloading nvidia_cuda_runtime_cu12-12.8.90-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (954 kB)
+Collecting nvidia-cuda-cupti-cu12==12.8.90 (from torch==2.8.0+cu128)
+  Downloading nvidia_cuda_cupti_cu12-12.8.90-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (10.2 MB)
+Collecting nvidia-cudnn-cu12==9.10.2.21 (from torch==2.8.0+cu128)
+  Downloading nvidia_cudnn_cu12-9.10.2.21-py3-none-manylinux_2_27_x86_64.whl (706.8 MB)
+Collecting nvidia-cublas-cu12==12.8.4.1 (from torch==2.8.0+cu128)
+  Downloading nvidia_cublas_cu12-12.8.4.1-py3-none-manylinux_2_27_x86_64.whl (594.3 MB)
+Collecting nvidia-cufft-cu12==11.3.3.83 (from torch==2.8.0+cu128)
+  Downloading nvidia_cufft_cu12-11.3.3.83-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (193.1 MB)
+Collecting nvidia-curand-cu12==10.3.9.90 (from torch==2.8.0+cu128)
+  Downloading nvidia_curand_cu12-10.3.9.90-py3-none-manylinux_2_27_x86_64.whl (63.6 MB)
+Collecting nvidia-cusolver-cu12==11.7.3.90 (from torch==2.8.0+cu128)
+  Downloading nvidia_cusolver_cu12-11.7.3.90-py3-none-manylinux_2_27_x86_64.whl (267.5 MB)
+Collecting nvidia-cusparse-cu12==12.5.8.93 (from torch==2.8.0+cu128)
+  Downloading nvidia_cusparse_cu12-12.5.8.93-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (288.2 MB)
+Collecting nvidia-cusparselt-cu12==0.7.1 (from torch==2.8.0+cu128)
+  Downloading nvidia_cusparselt_cu12-0.7.1-py3-none-manylinux2014_x86_64.whl (287.2 MB)
+Collecting nvidia-nccl-cu12==2.27.3 (from torch==2.8.0+cu128)
+  Downloading nvidia_nccl_cu12-2.27.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (322.4 MB)
+Collecting nvidia-nvtx-cu12==12.8.90 (from torch==2.8.0+cu128)
+  Downloading nvidia_nvtx_cu12-12.8.90-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (89 kB)
+Collecting nvidia-nvjitlink-cu12==12.8.93 (from torch==2.8.0+cu128)
+  Downloading nvidia_nvjitlink_cu12-12.8.93-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl (39.3 MB)
+Collecting nvidia-cufile-cu12==1.13.1.3 (from torch==2.8.0+cu128)
+  Downloading nvidia_cufile_cu12-1.13.1.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (1.2 MB)
+Collecting triton==3.4.0 (from torch==2.8.0+cu128)
+  Downloading triton-3.4.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (1.7 kB)
+Collecting numpy (from torchvision==0.23.0+cu128)
+  Downloading numpy-2.4.6-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (6.6 kB)
+Collecting pillow!=8.3.*,>=5.3.0 (from torchvision==0.23.0+cu128)
+  Downloading pillow-13.0.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (9.1 kB)
+Requirement already satisfied: setuptools>=40.8.0 in ./lib/python3.11/site-packages (from triton==3.4.0->torch==2.8.0+cu128) (79.0.1)
+Collecting mpmath<1.4,>=1.1.0 (from sympy>=1.13.3->torch==2.8.0+cu128)
+  Downloading mpmath-1.3.0-py3-none-any.whl.metadata (8.6 kB)
+Collecting MarkupSafe>=2.0 (from jinja2->torch==2.8.0+cu128)
+  Downloading markupsafe-3.0.3-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.7 kB)
+Downloading torch-2.8.0%2Bcu128-cp311-cp311-manylinux_2_28_x86_64.whl (889.2 MB)
+Downloading torchvision-0.23.0%2Bcu128-cp311-cp311-manylinux_2_28_x86_64.whl (8.6 MB)
+Downloading torchaudio-2.8.0%2Bcu128-cp311-cp311-manylinux_2_28_x86_64.whl (3.9 MB)
+Downloading triton-3.4.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (155.5 MB)
+Downloading pillow-13.0.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (7.1 MB)
+Downloading sympy-1.14.0-py3-none-any.whl (6.3 MB)
+Downloading mpmath-1.3.0-py3-none-any.whl (536 kB)
+Using cached typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Downloading filelock-4.2.4-py3-none-any.whl (162 kB)
+Downloading fsspec-2026.9.0-py3-none-any.whl (221 kB)
+Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)
+Downloading markupsafe-3.0.3-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
+Downloading networkx-3.6.1-py3-none-any.whl (2.1 MB)
+Downloading numpy-2.4.6-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (16.9 MB)
+Installing collected packages: nvidia-cusparselt-cu12, mpmath, typing-extensions, triton, sympy, pillow, nvidia-nvtx-cu12, nvidia-nvjitlink-cu12, nvidia-nccl-cu12, nvidia-curand-cu12, nvidia-cufile-cu12, nvidia-cuda-runtime-cu12, nvidia-cuda-nvrtc-cu12, nvidia-cuda-cupti-cu12, nvidia-cublas-cu12, numpy, networkx, MarkupSafe, fsspec, filelock, nvidia-cusparse-cu12, nvidia-cufft-cu12, nvidia-cudnn-cu12, jinja2, nvidia-cusolver-cu12, torch, torchvision, torchaudio
+Successfully installed MarkupSafe-3.0.3 filelock-4.2.4 fsspec-2026.9.0 jinja2-3.1.6 mpmath-1.3.0 networkx-3.6.1 numpy-2.4.6 nvidia-cublas-cu12-12.8.4.1 nvidia-cuda-cupti-cu12-12.8.90 nvidia-cuda-nvrtc-cu12-12.8.93 nvidia-cuda-runtime-cu12-12.8.90 nvidia-cudnn-cu12-9.10.2.21 nvidia-cufft-cu12-11.3.3.83 nvidia-cufile-cu12-1.13.1.3 nvidia-curand-cu12-10.3.9.90 nvidia-cusolver-cu12-11.7.3.90 nvidia-cusparse-cu12-12.5.8.93 nvidia-cusparselt-cu12-0.7.1 nvidia-nccl-cu12-2.27.3 nvidia-nvjitlink-cu12-12.8.93 nvidia-nvtx-cu12-12.8.90 pillow-13.0.0 sympy-1.14.0 torch-2.8.0+cu128 torchaudio-2.8.0+cu128 torchvision-0.23.0+cu128 triton-3.4.0 typing-extensions-4.16.0
+> /root/spellcast3d/code/venvs/pixal3d/bin/python -m pip install --progress-bar raw imageio==2.37.2 imageio-ffmpeg==0.6.0 tqdm==4.67.1 easydict==1.13 opencv-python-headless==4.12.0.88 ninja trimesh==4.10.1 transformers==4.57.3 gradio==6.0.1 tensorboard pandas lpips zstandard==0.25.0 kornia==0.8.2 timm==1.0.22 diffusers==0.37.1 plyfile==1.1.3 huggingface_hub accelerate==1.13.0 psutil scipy nest_asyncio einops -c /root/spellcast3d/code/tmp/constraints-pixal3d.txt
+Collecting imageio==2.37.2
+  Downloading imageio-2.37.2-py3-none-any.whl.metadata (9.7 kB)
+Collecting imageio-ffmpeg==0.6.0
+  Downloading imageio_ffmpeg-0.6.0-py3-none-manylinux2014_x86_64.whl.metadata (1.5 kB)
+Collecting tqdm==4.67.1
+  Downloading tqdm-4.67.1-py3-none-any.whl.metadata (57 kB)
+Collecting easydict==1.13
+  Downloading easydict-1.13-py3-none-any.whl.metadata (4.2 kB)
+Collecting opencv-python-headless==4.12.0.88
+  Downloading opencv_python_headless-4.12.0.88-cp37-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (19 kB)
+Collecting ninja
+  Downloading ninja-1.13.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (5.4 kB)
+Collecting trimesh==4.10.1
+  Downloading trimesh-4.10.1-py3-none-any.whl.metadata (13 kB)
+Collecting transformers==4.57.3
+  Downloading transformers-4.57.3-py3-none-any.whl.metadata (43 kB)
+Collecting gradio==6.0.1
+  Downloading gradio-6.0.1-py3-none-any.whl.metadata (16 kB)
+Collecting tensorboard
+  Downloading tensorboard-2.21.0-py3-none-any.whl.metadata (1.8 kB)
+Collecting pandas
+  Downloading pandas-2.3.3-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl.metadata (91 kB)
+Collecting lpips
+  Downloading lpips-0.1.4-py3-none-any.whl.metadata (10 kB)
+Collecting zstandard==0.25.0
+  Downloading zstandard-0.25.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (3.3 kB)
+Collecting kornia==0.8.2
+  Downloading kornia-0.8.2-py2.py3-none-any.whl.metadata (18 kB)
+Collecting timm==1.0.22
+  Downloading timm-1.0.22-py3-none-any.whl.metadata (63 kB)
+Collecting diffusers==0.37.1
+  Downloading diffusers-0.37.1-py3-none-any.whl.metadata (20 kB)
+Collecting plyfile==1.1.3
+  Downloading plyfile-1.1.3-py3-none-any.whl.metadata (43 kB)
+Collecting huggingface_hub
+  Downloading huggingface_hub-0.36.2-py3-none-any.whl.metadata (15 kB)
+Collecting accelerate==1.13.0
+  Downloading accelerate-1.13.0-py3-none-any.whl.metadata (19 kB)
+Collecting psutil
+  Downloading psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl.metadata (22 kB)
+Collecting scipy
+  Downloading scipy-1.17.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (62 kB)
+Collecting nest_asyncio
+  Downloading nest_asyncio-1.6.0-py3-none-any.whl.metadata (2.8 kB)
+Collecting einops
+  Downloading einops-0.8.2-py3-none-any.whl.metadata (13 kB)
+Collecting numpy (from imageio==2.37.2)
+  Downloading numpy-2.2.6-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (62 kB)
+Collecting pillow>=8.3.2 (from imageio==2.37.2)
+  Downloading pillow-12.3.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (9.1 kB)
+Collecting filelock (from transformers==4.57.3)
+  Downloading filelock-3.32.3-py3-none-any.whl.metadata (2.0 kB)
+Collecting packaging>=20.0 (from transformers==4.57.3)
+  Downloading packaging-26.3-py3-none-any.whl.metadata (3.5 kB)
+Collecting pyyaml>=5.1 (from transformers==4.57.3)
+  Using cached pyyaml-6.0.3-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.4 kB)
+Collecting regex!=2019.12.17 (from transformers==4.57.3)
+  Downloading regex-2026.9.10-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (40 kB)
+Collecting requests (from transformers==4.57.3)
+  Downloading requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+Collecting tokenizers<=0.23.0,>=0.22.0 (from transformers==4.57.3)
+  Downloading tokenizers-0.22.2-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (7.3 kB)
+Collecting safetensors>=0.4.3 (from transformers==4.57.3)
+  Downloading safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (4.2 kB)
+Collecting aiofiles<25.0,>=22.0 (from gradio==6.0.1)
+  Downloading aiofiles-24.1.0-py3-none-any.whl.metadata (10 kB)
+Collecting anyio<5.0,>=3.0 (from gradio==6.0.1)
+  Using cached anyio-4.15.1-py3-none-any.whl.metadata (4.7 kB)
+Collecting brotli>=1.1.0 (from gradio==6.0.1)
+  Downloading brotli-1.2.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (6.1 kB)
+Collecting fastapi<1.0,>=0.115.2 (from gradio==6.0.1)
+  Using cached fastapi-0.141.1-py3-none-any.whl.metadata (27 kB)
+Collecting ffmpy (from gradio==6.0.1)
+  Downloading ffmpy-1.0.0-py3-none-any.whl.metadata (3.0 kB)
+Collecting gradio-client==2.0.0 (from gradio==6.0.1)
+  Downloading gradio_client-2.0.0-py3-none-any.whl.metadata (7.1 kB)
+Collecting groovy~=0.1 (from gradio==6.0.1)
+  Downloading groovy-0.1.2-py3-none-any.whl.metadata (6.1 kB)
+Collecting httpx<1.0,>=0.24.1 (from gradio==6.0.1)
+  Using cached httpx-0.28.1-py3-none-any.whl.metadata (7.1 kB)
+Requirement already satisfied: jinja2<4.0 in ./lib/python3.11/site-packages (from gradio==6.0.1) (3.1.6)
+Requirement already satisfied: markupsafe<4.0,>=2.0 in ./lib/python3.11/site-packages (from gradio==6.0.1) (3.0.3)
+Collecting orjson~=3.0 (from gradio==6.0.1)
+  Downloading orjson-3.12.0-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (41 kB)
+Collecting pydantic<=2.12.4,>=2.11.10 (from gradio==6.0.1)
+  Downloading pydantic-2.12.4-py3-none-any.whl.metadata (89 kB)
+Collecting pydub (from gradio==6.0.1)
+  Downloading pydub-0.25.1-py2.py3-none-any.whl.metadata (1.4 kB)
+Collecting python-multipart>=0.0.18 (from gradio==6.0.1)
+  Using cached python_multipart-0.0.32-py3-none-any.whl.metadata (2.1 kB)
+Collecting safehttpx<0.2.0,>=0.1.7 (from gradio==6.0.1)
+  Downloading safehttpx-0.1.7-py3-none-any.whl.metadata (4.2 kB)
+Collecting semantic-version~=2.0 (from gradio==6.0.1)
+  Downloading semantic_version-2.10.0-py2.py3-none-any.whl.metadata (9.7 kB)
+Collecting starlette<1.0,>=0.40.0 (from gradio==6.0.1)
+  Downloading starlette-0.52.1-py3-none-any.whl.metadata (6.3 kB)
+Collecting tomlkit<0.14.0,>=0.12.0 (from gradio==6.0.1)
+  Downloading tomlkit-0.13.3-py3-none-any.whl.metadata (2.8 kB)
+Collecting typer<1.0,>=0.12 (from gradio==6.0.1)
+  Downloading typer-0.27.2-py3-none-any.whl.metadata (16 kB)
+Requirement already satisfied: typing-extensions~=4.0 in ./lib/python3.11/site-packages (from gradio==6.0.1) (4.16.0)
+Collecting uvicorn>=0.14.0 (from gradio==6.0.1)
+  Using cached uvicorn-0.53.0-py3-none-any.whl.metadata (6.6 kB)
+Collecting kornia_rs>=0.1.9 (from kornia==0.8.2)
+  Downloading kornia_rs-0.1.15-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (19 kB)
+Requirement already satisfied: torch>=2.0.0 in ./lib/python3.11/site-packages (from kornia==0.8.2) (2.8.0+cu128)
+Requirement already satisfied: torchvision in ./lib/python3.11/site-packages (from timm==1.0.22) (0.23.0+cu128)
+Collecting importlib-metadata (from diffusers==0.37.1)
+  Downloading importlib_metadata-9.0.1-py3-none-any.whl.metadata (4.5 kB)
+Collecting fsspec (from gradio-client==2.0.0->gradio==6.0.1)
+  Downloading fsspec-2026.7.0-py3-none-any.whl.metadata (10 kB)
+Collecting python-dateutil>=2.8.2 (from pandas)
+  Downloading python_dateutil-2.9.0.post0-py2.py3-none-any.whl.metadata (8.4 kB)
+Collecting pytz>=2020.1 (from pandas)
+  Downloading pytz-2026.3.post1-py2.py3-none-any.whl.metadata (22 kB)
+Collecting tzdata>=2022.7 (from pandas)
+  Downloading tzdata-2026.4-py2.py3-none-any.whl.metadata (1.4 kB)
+Collecting hf-xet<2.0.0,>=1.1.3 (from huggingface_hub)
+  Downloading hf_xet-1.8.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (4.9 kB)
+Collecting idna>=2.8 (from anyio<5.0,>=3.0->gradio==6.0.1)
+  Using cached idna-3.20-py3-none-any.whl.metadata (7.2 kB)
+Collecting typing-inspection>=0.4.2 (from fastapi<1.0,>=0.115.2->gradio==6.0.1)
+  Using cached typing_inspection-0.4.4-py3-none-any.whl.metadata (2.6 kB)
+Collecting annotated-doc>=0.0.2 (from fastapi<1.0,>=0.115.2->gradio==6.0.1)
+  Using cached annotated_doc-0.0.5-py3-none-any.whl.metadata (6.5 kB)
+Collecting certifi (from httpx<1.0,>=0.24.1->gradio==6.0.1)
+  Using cached certifi-2026.7.22-py3-none-any.whl.metadata (2.5 kB)
+Collecting httpcore==1.* (from httpx<1.0,>=0.24.1->gradio==6.0.1)
+  Using cached httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+Collecting h11>=0.16 (from httpcore==1.*->httpx<1.0,>=0.24.1->gradio==6.0.1)
+  Using cached h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+Collecting annotated-types>=0.6.0 (from pydantic<=2.12.4,>=2.11.10->gradio==6.0.1)
+  Using cached annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+Collecting pydantic-core==2.41.5 (from pydantic<=2.12.4,>=2.11.10->gradio==6.0.1)
+  Downloading pydantic_core-2.41.5-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (7.3 kB)
+Collecting shellingham>=1.3.0 (from typer<1.0,>=0.12->gradio==6.0.1)
+  Downloading shellingham-1.5.4-py2.py3-none-any.whl.metadata (3.5 kB)
+Collecting rich>=13.8.0 (from typer<1.0,>=0.12->gradio==6.0.1)
+  Downloading rich-15.0.0-py3-none-any.whl.metadata (18 kB)
+Collecting absl-py>=0.4 (from tensorboard)
+  Downloading absl_py-2.5.0-py3-none-any.whl.metadata (3.3 kB)
+Collecting grpcio<2.0,>=1.74.0 (from tensorboard)
+  Downloading grpcio-1.84.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (3.8 kB)
+Collecting markdown>=2.6.8 (from tensorboard)
+  Downloading markdown-3.10.3-py3-none-any.whl.metadata (5.1 kB)
+Collecting protobuf<8.0.0,>=6.31.1 (from tensorboard)
+  Downloading protobuf-7.36.2-cp310-abi3-manylinux2014_x86_64.whl.metadata (595 bytes)
+Requirement already satisfied: setuptools>=41.0.0 in ./lib/python3.11/site-packages (from tensorboard) (79.0.1)
+Collecting tensorboard-data-server<0.8.0,>=0.7.0 (from tensorboard)
+  Downloading tensorboard_data_server-0.7.2-py3-none-manylinux_2_31_x86_64.whl.metadata (1.1 kB)
+Collecting werkzeug>=1.0.1 (from tensorboard)
+  Downloading werkzeug-3.1.8-py3-none-any.whl.metadata (4.0 kB)
+Collecting six>=1.5 (from python-dateutil>=2.8.2->pandas)
+  Downloading six-1.17.0-py2.py3-none-any.whl.metadata (1.7 kB)
+Collecting markdown-it-py>=2.2.0 (from rich>=13.8.0->typer<1.0,>=0.12->gradio==6.0.1)
+  Downloading markdown_it_py-4.2.0-py3-none-any.whl.metadata (7.4 kB)
+Collecting pygments<3.0.0,>=2.13.0 (from rich>=13.8.0->typer<1.0,>=0.12->gradio==6.0.1)
+  Downloading pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)
+Collecting mdurl~=0.1 (from markdown-it-py>=2.2.0->rich>=13.8.0->typer<1.0,>=0.12->gradio==6.0.1)
+  Downloading mdurl-0.1.2-py3-none-any.whl.metadata (1.6 kB)
+Requirement already satisfied: sympy>=1.13.3 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (1.14.0)
+Requirement already satisfied: networkx in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (3.6.1)
+Requirement already satisfied: nvidia-cuda-nvrtc-cu12==12.8.93 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (12.8.93)
+Requirement already satisfied: nvidia-cuda-runtime-cu12==12.8.90 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (12.8.90)
+Requirement already satisfied: nvidia-cuda-cupti-cu12==12.8.90 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (12.8.90)
+Requirement already satisfied: nvidia-cudnn-cu12==9.10.2.21 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (9.10.2.21)
+Requirement already satisfied: nvidia-cublas-cu12==12.8.4.1 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (12.8.4.1)
+Requirement already satisfied: nvidia-cufft-cu12==11.3.3.83 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (11.3.3.83)
+Requirement already satisfied: nvidia-curand-cu12==10.3.9.90 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (10.3.9.90)
+Requirement already satisfied: nvidia-cusolver-cu12==11.7.3.90 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (11.7.3.90)
+Requirement already satisfied: nvidia-cusparse-cu12==12.5.8.93 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (12.5.8.93)
+Requirement already satisfied: nvidia-cusparselt-cu12==0.7.1 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (0.7.1)
+Requirement already satisfied: nvidia-nccl-cu12==2.27.3 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (2.27.3)
+Requirement already satisfied: nvidia-nvtx-cu12==12.8.90 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (12.8.90)
+Requirement already satisfied: nvidia-nvjitlink-cu12==12.8.93 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (12.8.93)
+Requirement already satisfied: nvidia-cufile-cu12==1.13.1.3 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (1.13.1.3)
+Requirement already satisfied: triton==3.4.0 in ./lib/python3.11/site-packages (from torch>=2.0.0->kornia==0.8.2) (3.4.0)
+Requirement already satisfied: mpmath<1.4,>=1.1.0 in ./lib/python3.11/site-packages (from sympy>=1.13.3->torch>=2.0.0->kornia==0.8.2) (1.3.0)
+Collecting click>=7.0 (from uvicorn>=0.14.0->gradio==6.0.1)
+  Using cached click-8.5.0-py3-none-any.whl.metadata (2.6 kB)
+Collecting zipp>=3.20 (from importlib-metadata->diffusers==0.37.1)
+  Downloading zipp-4.1.0-py3-none-any.whl.metadata (3.6 kB)
+Collecting charset_normalizer<4,>=2 (from requests->transformers==4.57.3)
+  Downloading charset_normalizer-3.5.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (45 kB)
+Collecting urllib3<3,>=1.26 (from requests->transformers==4.57.3)
+  Downloading urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)
+Downloading imageio-2.37.2-py3-none-any.whl (317 kB)
+Downloading imageio_ffmpeg-0.6.0-py3-none-manylinux2014_x86_64.whl (29.5 MB)
+Downloading tqdm-4.67.1-py3-none-any.whl (78 kB)
+Downloading easydict-1.13-py3-none-any.whl (6.8 kB)
+Downloading opencv_python_headless-4.12.0.88-cp37-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (54.0 MB)
+Downloading trimesh-4.10.1-py3-none-any.whl (737 kB)
+Downloading transformers-4.57.3-py3-none-any.whl (12.0 MB)
+Downloading gradio-6.0.1-py3-none-any.whl (21.6 MB)
+Downloading zstandard-0.25.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (5.6 MB)
+Downloading kornia-0.8.2-py2.py3-none-any.whl (1.1 MB)
+Downloading timm-1.0.22-py3-none-any.whl (2.5 MB)
+Downloading diffusers-0.37.1-py3-none-any.whl (5.0 MB)
+Downloading plyfile-1.1.3-py3-none-any.whl (36 kB)
+Downloading accelerate-1.13.0-py3-none-any.whl (383 kB)
+Downloading gradio_client-2.0.0-py3-none-any.whl (315 kB)
+Downloading pandas-2.3.3-cp311-cp311-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (12.8 MB)
+Downloading huggingface_hub-0.36.2-py3-none-any.whl (566 kB)
+Downloading aiofiles-24.1.0-py3-none-any.whl (15 kB)
+Using cached anyio-4.15.1-py3-none-any.whl (132 kB)
+Using cached fastapi-0.141.1-py3-none-any.whl (131 kB)
+Downloading groovy-0.1.2-py3-none-any.whl (14 kB)
+Downloading hf_xet-1.8.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (4.3 MB)
+Using cached httpx-0.28.1-py3-none-any.whl (73 kB)
+Using cached httpcore-1.0.9-py3-none-any.whl (78 kB)
+Downloading numpy-2.2.6-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (16.8 MB)
+Downloading orjson-3.12.0-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (131 kB)
+Downloading pillow-12.3.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (6.9 MB)
+Downloading pydantic-2.12.4-py3-none-any.whl (463 kB)
+Downloading pydantic_core-2.41.5-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (2.1 MB)
+Using cached pyyaml-6.0.3-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (806 kB)
+Downloading safehttpx-0.1.7-py3-none-any.whl (9.0 kB)
+Downloading semantic_version-2.10.0-py2.py3-none-any.whl (15 kB)
+Downloading starlette-0.52.1-py3-none-any.whl (74 kB)
+Downloading tokenizers-0.22.2-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (3.3 MB)
+Downloading tomlkit-0.13.3-py3-none-any.whl (38 kB)
+Downloading typer-0.27.2-py3-none-any.whl (123 kB)
+Downloading ninja-1.13.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (183 kB)
+Downloading tensorboard-2.21.0-py3-none-any.whl (5.5 MB)
+Downloading grpcio-1.84.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (7.2 MB)
+Downloading protobuf-7.36.2-cp310-abi3-manylinux2014_x86_64.whl (343 kB)
+Downloading tensorboard_data_server-0.7.2-py3-none-manylinux_2_31_x86_64.whl (6.6 MB)
+Downloading lpips-0.1.4-py3-none-any.whl (53 kB)
+Downloading psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl (155 kB)
+Downloading scipy-1.17.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (35.3 MB)
+Downloading nest_asyncio-1.6.0-py3-none-any.whl (5.2 kB)
+Downloading einops-0.8.2-py3-none-any.whl (65 kB)
+Downloading absl_py-2.5.0-py3-none-any.whl (137 kB)
+Using cached annotated_doc-0.0.5-py3-none-any.whl (5.3 kB)
+Using cached annotated_types-0.8.0-py3-none-any.whl (13 kB)
+Downloading brotli-1.2.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (1.4 MB)
+Downloading fsspec-2026.7.0-py3-none-any.whl (206 kB)
+Using cached h11-0.16.0-py3-none-any.whl (37 kB)
+Using cached idna-3.20-py3-none-any.whl (69 kB)
+Downloading kornia_rs-0.1.15-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (5.3 MB)
+Downloading markdown-3.10.3-py3-none-any.whl (110 kB)
+Downloading packaging-26.3-py3-none-any.whl (129 kB)
+Downloading python_dateutil-2.9.0.post0-py2.py3-none-any.whl (229 kB)
+Using cached python_multipart-0.0.32-py3-none-any.whl (30 kB)
+Downloading pytz-2026.3.post1-py2.py3-none-any.whl (508 kB)
+Downloading regex-2026.9.10-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (802 kB)
+Downloading rich-15.0.0-py3-none-any.whl (310 kB)
+Downloading pygments-2.21.0-py3-none-any.whl (1.3 MB)
+Downloading markdown_it_py-4.2.0-py3-none-any.whl (91 kB)
+Downloading mdurl-0.1.2-py3-none-any.whl (10.0 kB)
+Downloading safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (516 kB)
+Downloading shellingham-1.5.4-py2.py3-none-any.whl (9.8 kB)
+Downloading six-1.17.0-py2.py3-none-any.whl (11 kB)
+Using cached typing_inspection-0.4.4-py3-none-any.whl (14 kB)
+Downloading tzdata-2026.4-py2.py3-none-any.whl (347 kB)
+Using cached uvicorn-0.53.0-py3-none-any.whl (87 kB)
+Using cached click-8.5.0-py3-none-any.whl (125 kB)
+Downloading werkzeug-3.1.8-py3-none-any.whl (226 kB)
+Using cached certifi-2026.7.22-py3-none-any.whl (136 kB)
+Downloading ffmpy-1.0.0-py3-none-any.whl (5.6 kB)
+Downloading filelock-3.32.3-py3-none-any.whl (98 kB)
+Downloading importlib_metadata-9.0.1-py3-none-any.whl (27 kB)
+Downloading zipp-4.1.0-py3-none-any.whl (10 kB)
+Downloading pydub-0.25.1-py2.py3-none-any.whl (32 kB)
+Downloading requests-2.34.2-py3-none-any.whl (73 kB)
+Downloading charset_normalizer-3.5.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (262 kB)
+Downloading urllib3-2.8.0-py3-none-any.whl (135 kB)
+Installing collected packages: pytz, pydub, easydict, brotli, zstandard, zipp, werkzeug, urllib3, tzdata, typing-inspection, tqdm, tomlkit, tensorboard-data-server, six, shellingham, semantic-version, safetensors, regex, pyyaml, python-multipart, pygments, pydantic-core, psutil, protobuf, pillow, packaging, orjson, numpy, ninja, nest_asyncio, mdurl, markdown, kornia_rs, imageio-ffmpeg, idna, hf-xet, h11, grpcio, groovy, fsspec, filelock, ffmpy, einops, click, charset_normalizer, certifi, annotated-types, annotated-doc, aiofiles, absl-py, uvicorn, trimesh, tensorboard, scipy, requests, python-dateutil, pydantic, plyfile, opencv-python-headless, markdown-it-py, importlib-metadata, imageio, httpcore, anyio, starlette, rich, pandas, huggingface_hub, httpx, typer, tokenizers, safehttpx, kornia, gradio-client, fastapi, diffusers, accelerate, transformers, timm, lpips, gradio
+  Attempting uninstall: pillow
+    Found existing installation: pillow 13.0.0
+    Uninstalling pillow-13.0.0:
+      Successfully uninstalled pillow-13.0.0
+  Attempting uninstall: numpy
+    Found existing installation: numpy 2.4.6
+    Uninstalling numpy-2.4.6:
+      Successfully uninstalled numpy-2.4.6
+  Attempting uninstall: fsspec
+    Found existing installation: fsspec 2026.9.0
+    Uninstalling fsspec-2026.9.0:
+      Successfully uninstalled fsspec-2026.9.0
+  Attempting uninstall: filelock
+    Found existing installation: filelock 4.2.4
+    Uninstalling filelock-4.2.4:
+      Successfully uninstalled filelock-4.2.4
+Successfully installed absl-py-2.5.0 accelerate-1.13.0 aiofiles-24.1.0 annotated-doc-0.0.5 annotated-types-0.8.0 anyio-4.15.1 brotli-1.2.0 certifi-2026.7.22 charset_normalizer-3.5.1 click-8.5.0 diffusers-0.37.1 easydict-1.13 einops-0.8.2 fastapi-0.141.1 ffmpy-1.0.0 filelock-3.32.3 fsspec-2026.7.0 gradio-6.0.1 gradio-client-2.0.0 groovy-0.1.2 grpcio-1.84.0 h11-0.16.0 hf-xet-1.8.0 httpcore-1.0.9 httpx-0.28.1 huggingface_hub-0.36.2 idna-3.20 imageio-2.37.2 imageio-ffmpeg-0.6.0 importlib-metadata-9.0.1 kornia-0.8.2 kornia_rs-0.1.15 lpips-0.1.4 markdown-3.10.3 markdown-it-py-4.2.0 mdurl-0.1.2 nest_asyncio-1.6.0 ninja-1.13.2 numpy-2.2.6 opencv-python-headless-4.12.0.88 orjson-3.12.0 packaging-26.3 pandas-2.3.3 pillow-12.3.0 plyfile-1.1.3 protobuf-7.36.2 psutil-7.2.2 pydantic-2.12.4 pydantic-core-2.41.5 pydub-0.25.1 pygments-2.21.0 python-dateutil-2.9.0.post0 python-multipart-0.0.32 pytz-2026.3.post1 pyyaml-6.0.3 regex-2026.9.10 requests-2.34.2 rich-15.0.0 safehttpx-0.1.7 safetensors-0.8.0 scipy-1.17.1 semantic-version-2.10.0 shellingham-1.5.4 six-1.17.0 starlette-0.52.1 tensorboard-2.21.0 tensorboard-data-server-0.7.2 timm-1.0.22 tokenizers-0.22.2 tomlkit-0.13.3 tqdm-4.67.1 transformers-4.57.3 trimesh-4.10.1 typer-0.27.2 typing-inspection-0.4.4 tzdata-2026.4 urllib3-2.8.0 uvicorn-0.53.0 werkzeug-3.1.8 zipp-4.1.0 zstandard-0.25.0
+> /root/spellcast3d/code/venvs/pixal3d/bin/python -m pip install --progress-bar raw --no-deps spaces==0.51.3 hf-xet==1.6.0
+Collecting spaces==0.51.3
+  Downloading spaces-0.51.3-py3-none-any.whl.metadata (633 bytes)
+Collecting hf-xet==1.6.0
+  Downloading hf_xet-1.6.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (4.9 kB)
+Downloading spaces-0.51.3-py3-none-any.whl (111 kB)
+Downloading hf_xet-1.6.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (4.5 MB)
+Installing collected packages: spaces, hf-xet
+  Attempting uninstall: hf-xet
+    Found existing installation: hf-xet 1.8.0
+    Uninstalling hf-xet-1.8.0:
+      Successfully uninstalled hf-xet-1.8.0
+Successfully installed hf-xet-1.6.0 spaces-0.51.3
+> /root/spellcast3d/code/venvs/pixal3d/bin/python -m pip install --progress-bar raw https://github.com/LDYang694/Storages/releases/download/20260430/utils3d-0.0.2-py3-none-any.whl https://github.com/EasternJournalist/utils3d-moge/archive/62f09d58509485564e24d5d9f6aac9ee9ebc0c37.zip -c /root/spellcast3d/code/tmp/constraints-pixal3d.txt
+Collecting utils3d==0.0.2
+  Downloading utils3d-0.0.2-py3-none-any.whl (191 kB)
+Collecting https://github.com/EasternJournalist/utils3d-moge/archive/62f09d58509485564e24d5d9f6aac9ee9ebc0c37.zip
+  Downloading 62f09d58509485564e24d5d9f6aac9ee9ebc0c37.zip (395 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting moderngl (from utils3d==0.0.2)
+  Downloading moderngl-5.12.0-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (7.8 kB)
+Requirement already satisfied: numpy in ./lib/python3.11/site-packages (from utils3d==0.0.2) (2.2.6)
+Requirement already satisfied: plyfile in ./lib/python3.11/site-packages (from utils3d==0.0.2) (1.1.3)
+Requirement already satisfied: scipy in ./lib/python3.11/site-packages (from utils3d==0.0.2) (1.17.1)
+Collecting glcontext>=3.0.0 (from moderngl->utils3d==0.0.2)
+  Downloading glcontext-3.0.0-cp311-cp311-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (6.0 kB)
+Downloading moderngl-5.12.0-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (293 kB)
+Downloading glcontext-3.0.0-cp311-cp311-manylinux_2_5_x86_64.manylinux1_x86_64.manylinux_2_17_x86_64.manylinux2014_x86_64.whl (51 kB)
+Building wheels for collected packages: utils3d_moge
+  Building wheel for utils3d_moge (pyproject.toml): started
+  Building wheel for utils3d_moge (pyproject.toml): finished with status 'done'
+  Created wheel for utils3d_moge: filename=utils3d_moge-1.7-py3-none-any.whl size=212282 sha256=3320702cc085ec7c241c6ada9df214b02c99113e59b66e4204daa016c5c17d3e
+  Stored in directory: /root/spellcast3d/code/tmp/pip-ephem-wheel-cache-dakflqkm/wheels/a1/45/20/276fd5886e2c5a1ac17a11d5a6357165e903c2382146eacdcb
+Successfully built utils3d_moge
+Installing collected packages: glcontext, moderngl, utils3d_moge, utils3d
+Successfully installed glcontext-3.0.0 moderngl-5.12.0 utils3d-0.0.2 utils3d_moge-1.7
+> /root/spellcast3d/code/venvs/pixal3d/bin/python -m pip install --progress-bar raw --no-deps https://github.com/microsoft/MoGe/archive/74fbce054ebed49800de42d0ad0e83495065719a.zip
+Collecting https://github.com/microsoft/MoGe/archive/74fbce054ebed49800de42d0ad0e83495065719a.zip
+  Downloading 74fbce054ebed49800de42d0ad0e83495065719a.zip (11.6 MB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: moge
+  Building wheel for moge (pyproject.toml): started
+  Building wheel for moge (pyproject.toml): finished with status 'done'
+  Created wheel for moge: filename=moge-3.0.0-py3-none-any.whl size=453617 sha256=d71d47bc80af1d51e2c474ebfa42773f7dafdef7acc63cf9fe06f95f3894a9ce
+  Stored in directory: /root/spellcast3d/code/tmp/pip-ephem-wheel-cache-7scllojy/wheels/ce/50/19/b0e88e271760193288445154dd9a54ec507ede6f13319b3533
+Successfully built moge
+Installing collected packages: moge
+Successfully installed moge-3.0.0
+Downloading cumesh-0.0.1.post7+cu128torch2.8-cp311-cp311-linux_x86_64.whl (14 MB) from GitHub ...
+Downloading flex_gemm-0.0.1-cp311-cp311-linux_x86_64.whl (1 MB) from GitHub ...
+Downloading nvdiffrast-0.4.0+spellcast3d.1-cp311-cp311-linux_x86_64.whl (4 MB) from GitHub ...
+Downloading nvdiffrec_render-0.0.0-cp311-cp311-linux_x86_64.whl (2 MB) from GitHub ...
+Downloading o_voxel-0.0.1-cp311-cp311-linux_x86_64.whl (1 MB) from GitHub ...
+Downloading pixal3d_kernels-0.2.1-cp39-abi3-linux_x86_64.whl (3 MB) from GitHub ...
+Downloading sageattention-2.2.0+cu128torch2.8.0.post9-cp39-abi3-linux_x86_64.whl (22 MB) from GitHub ...
+Downloading flash_attn-2.8.3+cu12torch2.8cxx11abiTRUE-cp311-cp311-linux_x86_64.whl (256 MB) from GitHub ...
+Downloading natten-0.21.6+cu128torch2.8-cp311-cp311-manylinux_2_34_x86_64.manylinux_2_35_x86_64.whl (253 MB) from GitHub ...
+> /root/spellcast3d/code/venvs/pixal3d/bin/python -m pip install --progress-bar raw --no-deps --force-reinstall /root/spellcast3d/code/venvs/downloads/wheels/cumesh-0.0.1.post7+cu128torch2.8-cp311-cp311-linux_x86_64.whl /root/spellcast3d/code/venvs/downloads/wheels/flex_gemm-0.0.1-cp311-cp311-linux_x86_64.whl /root/spellcast3d/code/venvs/downloads/wheels/nvdiffrast-0.4.0+spellcast3d.1-cp311-cp311-linux_x86_64.whl /root/spellcast3d/code/venvs/downloads/wheels/nvdiffrec_render-0.0.0-cp311-cp311-linux_x86_64.whl /root/spellcast3d/code/venvs/downloads/wheels/o_voxel-0.0.1-cp311-cp311-linux_x86_64.whl /root/spellcast3d/code/venvs/downloads/wheels/pixal3d_kernels-0.2.1-cp39-abi3-linux_x86_64.whl /root/spellcast3d/code/venvs/downloads/wheels/sageattention-2.2.0+cu128torch2.8.0.post9-cp39-abi3-linux_x86_64.whl /root/spellcast3d/code/venvs/downloads/wheels/flash_attn-2.8.3+cu12torch2.8cxx11abiTRUE-cp311-cp311-linux_x86_64.whl /root/spellcast3d/code/venvs/downloads/wheels/natten-0.21.6+cu128torch2.8-cp311-cp311-manylinux_2_34_x86_64.manylinux_2_35_x86_64.whl
+Processing /root/spellcast3d/code/venvs/downloads/wheels/cumesh-0.0.1.post7+cu128torch2.8-cp311-cp311-linux_x86_64.whl
+Processing /root/spellcast3d/code/venvs/downloads/wheels/flex_gemm-0.0.1-cp311-cp311-linux_x86_64.whl
+Processing /root/spellcast3d/code/venvs/downloads/wheels/nvdiffrast-0.4.0+spellcast3d.1-cp311-cp311-linux_x86_64.whl
+Processing /root/spellcast3d/code/venvs/downloads/wheels/nvdiffrec_render-0.0.0-cp311-cp311-linux_x86_64.whl
+Processing /root/spellcast3d/code/venvs/downloads/wheels/o_voxel-0.0.1-cp311-cp311-linux_x86_64.whl
+Processing /root/spellcast3d/code/venvs/downloads/wheels/pixal3d_kernels-0.2.1-cp39-abi3-linux_x86_64.whl
+Processing /root/spellcast3d/code/venvs/downloads/wheels/sageattention-2.2.0+cu128torch2.8.0.post9-cp39-abi3-linux_x86_64.whl
+Processing /root/spellcast3d/code/venvs/downloads/wheels/flash_attn-2.8.3+cu12torch2.8cxx11abiTRUE-cp311-cp311-linux_x86_64.whl
+Processing /root/spellcast3d/code/venvs/downloads/wheels/natten-0.21.6+cu128torch2.8-cp311-cp311-manylinux_2_34_x86_64.manylinux_2_35_x86_64.whl
+Installing collected packages: nvdiffrec-render, sageattention, pixal3d-kernels, o-voxel, nvdiffrast, natten, flex-gemm, flash-attn, cumesh
+Successfully installed cumesh-0.0.1.post7+cu128torch2.8 flash-attn-2.8.3 flex-gemm-0.0.1 natten-0.21.6+cu128torch2.8 nvdiffrast-0.4.0+spellcast3d.1 nvdiffrec-render-0.0.0 o-voxel-0.0.1 pixal3d-kernels-0.2.1 sageattention-2.2.0+cu128torch2.8.0.post9
+> /root/spellcast3d/code/venvs/pixal3d/bin/python install.py --models-only
+
+Downloading dinov3 from mirror 1/2: https://github.com/IgorAherne/TRELLIS.2-stableprojectorz/releases/download/extra-models/dinov3.zip
+  1074.1/1074.1 MB (100%)
+  Extracting dinov3...
+  dinov3 ready.
+
+Downloading RMBG-2.0 from mirror 1/2: https://github.com/IgorAherne/TRELLIS.2-stableprojectorz/releases/download/extra-models/RMBG-2.0.zip
+  784.8/784.8 MB (100%)
+  Extracting RMBG-2.0...
+  RMBG-2.0 ready.
+
+--- Fetching NAF feature upsampler ---
+Downloading: "https://github.com/valeoai/NAF/zipball/main" to /root/spellcast3d/code/pixal3d/MODELS/torch/hub/main.zip
+Downloading: "https://github.com/valeoai/NAF/releases/download/model/naf_release.pth" to /root/spellcast3d/code/pixal3d/MODELS/torch/hub/checkpoints/naf_release.pth
+100%|██████████| 2.54M/2.54M [00:00<00:00, 38.9MB/s]
+  NAF ready.
+
+=============================================================================
+ Downloading Pixal3D model weights from HuggingFace.
+ This may take a long time on first install (~29GB total). Please wait
+ Interrupted downloads resume - just re-run install.py.
+=============================================================================
+  Downloading TencentARC/Pixal3D...
+Fetching 15 files: 100%|██████████| 15/15 [00:41<00:00,  2.77s/it]
+  TencentARC/Pixal3D ready.
+  Downloading Ruicheng/moge-2-vitl...
+Fetching 3 files: 100%|██████████| 3/3 [00:02<00:00,  1.03it/s]
+  Ruicheng/moge-2-vitl ready.
+
+Model downloads completed successfully!
+
+Verification successful.
+PyTorch version: 2.8.0+cu128
+CUDA Available: True
+CUDA version: 12.8
+GPU: NVIDIA GeForce RTX 4090 (sm_89)
+[OK] cumesh detected.
+[OK] flex_gemm detected.
+[OK] o_voxel detected.
+[OK] nvdiffrast detected.
+[OK] nvdiffrec_render detected.
+[OK] pixal3d_kernels detected.
+[OK] utils3d detected.
+[OK] moge.model.v2 detected.
+[OK] flex_gemm Triton kernels detected.
+[OK] flash_attn detected.
+[OK] natten 0.21.6 detected (HAS_LIBNATTEN=True).
+[OK] PIL (Pillow) detected.
+
+Installation completed and verified!
+
+Set these before running, so the app finds the downloaded weights:
+  set HF_HOME=/root/spellcast3d/code/pixal3d/models
+  set TORCH_HOME=/root/spellcast3d/code/pixal3d/models/torch
+
+Then:  python inference.py --image assets/images/0_img.png --output ./output.glb
+(Spellcast3D sets those for you - ignore the lines above)
+> /root/spellcast3d/code/venvs/pixal3d/bin/python -m pixal3d.staged.weights /root/spellcast3d/code/pixal3d/MODELS/hub/models--TencentARC--Pixal3D/snapshots/b0cb2e1b794cab9aa0ac38a95d794a4d9337437f
+[SPARSE] Conv backend: flex_gemm; Attention backend: flash_attn; one sequence's full self-attention: SageAttention (PIXAL3D_SAGE)
+ss_dec_conv3d_16l8_fp16: no copy needed, its model keeps every tensor as the file has it (0.15 GB, 0.5 s)
+[ATTENTION] Using backend: flash_attn; full self-attention: SageAttention (PIXAL3D_SAGE)
+ss_flow_img_dit_1_3B_64_bf16: copy written, 2.72 GB read in place of 5.36 GB (9.5 s)
+shape_dec_next_dc_f16c32_fp16: no copy needed, every tensor takes two bytes or fewer (0.95 GB, 0.0 s)
+slat_flow_img2shape_dit_1_3B_512_bf16: copy written, 2.81 GB read in place of 5.55 GB (8.4 s)
+slat_flow_img2shape_dit_1_3B_1024_bf16: copy written, 2.81 GB read in place of 5.55 GB (9.6 s)
+slat_flow_img2shape_dit_1_3B_1024_bf16 (int8, hr): copy written, 1.63 GB read in place of 5.55 GB (16.4 s)
+tex_dec_next_dc_f16c32_fp16: no copy needed, every tensor takes two bytes or fewer (0.95 GB, 0.0 s)
+slat_flow_imgshape2tex_dit_1_3B_1024_bf16: copy written, 2.81 GB read in place of 5.55 GB (9.2 s)
+slat_flow_imgshape2tex_dit_1_3B_1024_bf16 (int8, tex): copy written, 1.63 GB read in place of 5.55 GB (17.3 s)
+> /root/spellcast3d/code/venvs/pixal3d/bin/python -m pip install --progress-bar raw --no-deps gradio==6.14.0 gradio_client==2.5.0 hf-gradio==0.4.1
+Collecting gradio==6.14.0
+  Downloading gradio-6.14.0-py3-none-any.whl.metadata (17 kB)
+Collecting gradio_client==2.5.0
+  Downloading gradio_client-2.5.0-py3-none-any.whl.metadata (7.1 kB)
+Collecting hf-gradio==0.4.1
+  Downloading hf_gradio-0.4.1-py3-none-any.whl.metadata (428 bytes)
+Downloading gradio-6.14.0-py3-none-any.whl (19.7 MB)
+Downloading gradio_client-2.5.0-py3-none-any.whl (59 kB)
+Downloading hf_gradio-0.4.1-py3-none-any.whl (4.5 kB)
+Installing collected packages: hf-gradio, gradio_client, gradio
+  Attempting uninstall: gradio_client
+    Found existing installation: gradio_client 2.0.0
+    Uninstalling gradio_client-2.0.0:
+      Successfully uninstalled gradio_client-2.0.0
+  Attempting uninstall: gradio
+    Found existing installation: gradio 6.0.1
+    Uninstalling gradio-6.0.1:
+      Successfully uninstalled gradio-6.0.1
+Successfully installed gradio-6.14.0 gradio_client-2.5.0 hf-gradio-0.4.1
+> /root/spellcast3d/code/venvs/pixal3d/bin/python -m pip install --progress-bar raw --no-deps spconv-cu126==2.3.8 cumm-cu126==0.7.11 pccm==0.4.16 ccimport==0.4.4 fire==0.7.1 pybind11==3.1.0 lark==1.3.1 portalocker==4.4.1 termcolor==3.3.0 pyfqmr==0.5.0
+Collecting spconv-cu126==2.3.8
+  Downloading spconv_cu126-2.3.8-cp311-cp311-manylinux_2_28_x86_64.whl.metadata (12 kB)
+Collecting cumm-cu126==0.7.11
+  Downloading cumm_cu126-0.7.11-cp311-cp311-manylinux_2_28_x86_64.whl.metadata (6.2 kB)
+Collecting pccm==0.4.16
+  Downloading pccm-0.4.16-py3-none-any.whl.metadata (1.1 kB)
+Collecting ccimport==0.4.4
+  Downloading ccimport-0.4.4-py3-none-any.whl.metadata (1.4 kB)
+Collecting fire==0.7.1
+  Downloading fire-0.7.1-py3-none-any.whl.metadata (5.8 kB)
+Collecting pybind11==3.1.0
+  Downloading pybind11-3.1.0-py3-none-any.whl.metadata (10 kB)
+Collecting lark==1.3.1
+  Downloading lark-1.3.1-py3-none-any.whl.metadata (1.8 kB)
+Collecting portalocker==4.4.1
+  Downloading portalocker-4.4.1-py3-none-any.whl.metadata (10 kB)
+Collecting termcolor==3.3.0
+  Downloading termcolor-3.3.0-py3-none-any.whl.metadata (6.5 kB)
+Collecting pyfqmr==0.5.0
+  Downloading pyfqmr-0.5.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (4.9 kB)
+Downloading spconv_cu126-2.3.8-cp311-cp311-manylinux_2_28_x86_64.whl (70.5 MB)
+Downloading cumm_cu126-0.7.11-cp311-cp311-manylinux_2_28_x86_64.whl (26.6 MB)
+Downloading pccm-0.4.16-py3-none-any.whl (73 kB)
+Downloading ccimport-0.4.4-py3-none-any.whl (27 kB)
+Downloading fire-0.7.1-py3-none-any.whl (115 kB)
+Downloading pybind11-3.1.0-py3-none-any.whl (319 kB)
+Downloading lark-1.3.1-py3-none-any.whl (113 kB)
+Downloading portalocker-4.4.1-py3-none-any.whl (129 kB)
+Downloading termcolor-3.3.0-py3-none-any.whl (7.7 kB)
+Downloading pyfqmr-0.5.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (915 kB)
+Installing collected packages: pyfqmr, termcolor, spconv-cu126, pybind11, portalocker, pccm, lark, fire, cumm-cu126, ccimport
+Successfully installed ccimport-0.4.4 cumm-cu126-0.7.11 fire-0.7.1 lark-1.3.1 pccm-0.4.16 portalocker-4.4.1 pybind11-3.1.0 pyfqmr-0.5.0 spconv-cu126-2.3.8 termcolor-3.3.0
+> /root/spellcast3d/code/venvs/pixal3d/bin/python -c "import spconv.pytorch, pyfqmr; print('Hi3D packages OK')"
+Hi3D packages OK
+> /root/spellcast3d/code/venvs/pixal3d/bin/python -c "from gradio import Server
+import spaces, torch, hf_xet, o_voxel, flex_gemm, cumesh, nvdiffrast, natten, pixal3d_kernels
+print('torch', torch.__version__, '| CUDA available:', torch.cuda.is_available())
+if not torch.cuda.is_available(): raise SystemExit('PyTorch cannot use the NVIDIA GPU')
+print('Pixal3D packages OK')"
+torch 2.8.0+cu128 | CUDA available: True
+Pixal3D packages OK
+Pixal3D now measures your graphics card once, so that it runs as fast as it can on it. Please keep heavy programs (Blender, games, videos, Photoshop) closed until it is done.
+> /root/spellcast3d/code/venvs/pixal3d/bin/python -m pixal3d.calibrate --version 3 --skip spconv
+[CALIBRATE]   0% checking that the graphics card is free (close heavy programs: Blender, games, videos, Photoshop)
+[CALIBRATE] calibrating for NVIDIA GeForce RTX 4090 (sm_89)
+[SPARSE] Conv backend: flex_gemm; Attention backend: flash_attn; one sequence's full self-attention: SageAttention (PIXAL3D_SAGE)
+[CALIBRATE]   4% compiling Pixal3D's GPU kernels (step 1 of 4)
+[FUSED] the flows' blocks run fused elementwise kernels (PIXAL3D_FUSED: rounded)
+[INT8] the flows' token-sized linears can run as int8 GEMMs: int8mm: Triton int8 GEMMs, the epilogue fused (PIXAL3D_INT8)
+[CALIBRATE]  14% timing the attention kernels (step 2 of 4)
+[CALIBRATE] attention: the tuned kernel (21,504 tokens 9.84 -> 8.56 ms (-13.0 %), 8,192 tokens 1.45 -> 1.26 ms (-12.8 %))
+[CALIBRATE]  18% tuning the 3D decoders' convolutions for this card (step 3 of 4, the longest: several minutes)
+[CALIBRATE]  24% convolutions 1024x1024: 9 sizes (2^8-2^16 rows) in 98.3 s - shape 1 of 13
+[CALIBRATE]  30% convolutions 1024x4096: 9 sizes (2^8-2^16 rows) in 34.5 s - shape 2 of 13
+[CALIBRATE]  36% convolutions 512x512: 9 sizes (2^10-2^18 rows) in 34.4 s - shape 3 of 13
+[CALIBRATE]  42% convolutions 512x2048: 9 sizes (2^10-2^18 rows) in 24.8 s - shape 4 of 13
+[CALIBRATE]  48% convolutions 256x256: 9 sizes (2^12-2^20 rows) in 28.0 s - shape 5 of 13
+[CALIBRATE]  54% convolutions 256x1024: 7 sizes (2^12-2^18 rows) in 13.8 s - shape 6 of 13
+[CALIBRATE]  59% convolutions 128x128: 7 sizes (2^14-2^20 rows) in 19.1 s - shape 7 of 13
+[CALIBRATE]  65% convolutions 128x512: 7 sizes (2^14-2^20 rows) in 9.4 s - shape 8 of 13
+[CALIBRATE]  71% convolutions 64x64: 6 sizes (2^16-2^22 rows) in 7.6 s - shape 9 of 13
+[CALIBRATE]  77% convolutions 64x16: 7 sizes (2^16-2^23 rows) in 7.6 s - shape 10 of 13
+[CALIBRATE]  83% convolutions 128x32: 8 sizes (2^14-2^21 rows) in 15.0 s - shape 11 of 13
+[CALIBRATE]  89% convolutions 256x64: 8 sizes (2^12-2^19 rows) in 25.3 s - shape 12 of 13
+[CALIBRATE]  95% convolutions 512x128: 8 sizes (2^10-2^17 rows) in 50.4 s - shape 13 of 13
+[CALIBRATE] convolutions: 103 sizes of 13 shapes tuned in 6.2 min (the largest 1736 MiB of the card); 2 skipped
+[CALIBRATE] decoders' GEMM calls: the decoders run on flex_gemm here: no floor is needed
+[CALIBRATE] 100% done in 6.7 minutes; kept in /root/spellcast3d/code/pixal3d/calibration.json
+Pixal3D is ready (11 min 59 s).
+
+==============================================================================
+ Summary
+==============================================================================
+  Spellcast3D hub  installed
+  Pixal3D          installed
+  Full log: /root/spellcast3d/code/logs/install.log
+==============================================================================
++ cd code
++ echo 'INSTALL EXIT 0'
+INSTALL EXIT 0
++ ../code/venvs/hub/bin/python -
+pixal3d missing: []
++ cd /root/spellcast3d
++ code/venvs/pixal3d/bin/python /root/fetch_hi3d_models.py
+into /root/spellcast3d/models/hi3d
+ok Hi3Dv1.0/model_index.json 224
+ok Hi3Dv1.0/scheduler/scheduler_config.json 127
+ok Hi3Dv1.0/vae/config.json 131
+ok Hi3Dv1.0/vae/model.safetensors 376629712
+ok Hi3Dv1.0/transformer_512/config.json 1336
+ok Hi3Dv1.0/transformer_512/model.safetensors 3675679280
+ok Hi3Dv1.0/transformer_1024/config.json 1337
+ok Hi3Dv1.0/transformer_1024/model.safetensors 3675679280
+ok Hi3Dv1.0/LICENSE 27470
+ok Hi3Dv1.0/NOTICE 2157
+ok Hi3Dv1.0/AUTHORS 713
+ok Hi3Dv1.0/THIRD_PARTY_LICENSES.md 24344
+ok dinov2-large/config.json 549
+ok dinov2-large/model.safetensors 1217522888
+ok dinov2-large/preprocessor_config.json 436
+ok clip-vit-large-patch14/config.json 4519
+ok clip-vit-large-patch14/model.safetensors 1710540580
+ok clip-vit-large-patch14/preprocessor_config.json 316
+ok trellis2-shape-encoder/ckpts/shape_enc_next_dc_f16c32_fp16.json 653
+ok trellis2-shape-encoder/ckpts/shape_enc_next_dc_f16c32_fp16.safetensors 708797208
+all Hi3D models ok True
++ echo 'SETUP DONE'
+SETUP DONE

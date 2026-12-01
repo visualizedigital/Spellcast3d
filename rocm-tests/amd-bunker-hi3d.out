@@ -1,0 +1,17 @@
+ready after 9 s
+batch 202 {"batch_id":"e65527ad","order":["bunker-hi3d"],"parts":[{"key":"cutout","label":"Removing the background","start":0.0,"end":0.03},{"key":"camera","label":"Estimating the camera angle","start":0.03,"end":0.05},{"key":"features","label":"Reading the picture","start":0.05,"end":0.06},{"key":"ss","label
+     0s {"state": "running", "part": null, "error": null}
+     5s {"state": "running", "part": {"key": "cutout", "index": 0, "count": 15, "label": "Removing the background", "position": 1, "of": 1}, "error": null}
+    10s {"state": "running", "part": {"key": "ss", "index": 3, "count": 15, "label": "Blocking out the shape", "position": 1, "of": 1}, "error": null}
+    23s {"state": "running", "part": {"key": "hi3d_p1", "index": 5, "count": 15, "label": "Sculpting the shape", "position": 1, "of": 1}, "error": null}
+    47s {"state": "running", "part": {"key": "hi3d_d1", "index": 6, "count": 15, "label": "Building the shape", "position": 1, "of": 1}, "error": null}
+    52s {"state": "running", "part": {"key": "hi3d_p2", "index": 7, "count": 15, "label": "Refining shape details", "position": 1, "of": 1}, "error": null}
+   356s {"state": "running", "part": {"key": "hi3d_d2", "index": 8, "count": 15, "label": "Building the details", "position": 1, "of": 1}, "error": null}
+   376s {"state": "running", "part": {"key": "hi3d_p3", "index": 9, "count": 15, "label": "Refining fine details", "position": 1, "of": 1}, "error": null}
+   732s {"state": "running", "part": {"key": "hi3d_d3", "index": 10, "count": 15, "label": "Building the fine details", "position": 1, "of": 1}, "error": null}
+   772s {"state": "running", "part": {"key": "hi3d_encode", "index": 11, "count": 15, "label": "Preparing the texture", "position": 1, "of": 1}, "error": null}
+   809s {"state": "running", "part": {"key": "tex", "index": 13, "count": 15, "label": "Painting the texture", "position": 1, "of": 1}, "error": null}
+   933s {"state": "running", "part": {"key": "finish", "index": 14, "count": 15, "label": "Building the 3D mesh", "position": 1, "of": 1}, "error": null}
+   986s {"state": "done", "part": null, "error": null}
+{"batch_id": "e65527ad", "state": "done", "cancelling": false, "seq": 232, "seconds": 1035.5, "part": null, "current": null, "loading": null, "items": {"bunker-hi3d": {"state": "done", "part": "finish", "parts_done": 15, "fraction": 1.0, "message": "", "step": 0, "total": 0, "result": {"glb_path": "/home/ryan/spellcast3d-rocm/projects/rocm-test/bunker-hi3d/mesh/mesh.glb", "seconds": 986.4, "seed": 42, "mode": "single", "views": 1, "warning": null, "ss_retries": 0, "resolution": 1536, "slow": [], "resumed": false}}}, "error": null}
+total 986 s; glb exists True

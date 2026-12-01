@@ -1,0 +1,31 @@
+=== barn-1536 09:38:16 free 24G
+total 309 s; glb exists True
+[spellcast] Read the mesh decoder from disk in 0.9 s (0.95 GB)
+[spellcast] Read the mesh decoder from disk in 0.1 s (0.95 GB)
+=== barn-hi3d 09:43:34 free 24G
+total 1305 s; glb exists True
+[HI3D] pass 1: 730,870 points decoded in 96.0 s, 1,448,534 faces in 0.3 s (card 2,724 MiB of 12,311, page-locked RAM 0 MiB)
+[HI3D] pass 2: 3,457,445 points decoded in 10.0 s, 6,818,240 faces in 0.9 s (card 10,520 MiB of 11,951, page-locked RAM 0 MiB)
+[HI3D] pass 3: 7,927,338 points decoded in 491.5 s, 15,616,178 faces in 3.4 s (card 12,448 MiB of 12,163, page-locked RAM 0 MiB)
+[HI3D] the mesh: 1,960,314 faces of 7,810,269 points, scaled by 0.985 into the cube (10.2 s)
+=== bunker-1536 10:05:29 free 25G
+total 186 s; glb exists True
+[spellcast] Read the mesh decoder from disk in 0.1 s (0.95 GB)
+[spellcast] Read the mesh decoder from disk in 0.1 s (0.95 GB)
+=== bunker-hi3d 10:08:46 free 25G
+total 986 s; glb exists True
+[HI3D] pass 1: 1,195,158 points decoded in 3.7 s, 2,367,344 faces in 0.4 s (card 4,148 MiB of 13,342, page-locked RAM 0 MiB)
+[HI3D] pass 2: 5,337,741 points decoded in 15.6 s, 10,567,974 faces in 0.8 s (card 10,864 MiB of 13,390, page-locked RAM 0 MiB)
+[HI3D] pass 3: 6,635,452 points decoded in 31.5 s, 13,149,048 faces in 1.5 s (card 12,388 MiB of 13,402, page-locked RAM 0 MiB)
+[HI3D] the mesh: 1,971,350 faces of 6,574,556 points (7.6 s)
+=== silos-1536 10:25:23 free 26G
+total 196 s; glb exists True
+[spellcast] Read the mesh decoder from disk in 0.2 s (0.95 GB)
+[spellcast] Read the mesh decoder from disk in 0.2 s (0.95 GB)
+=== silos-hi3d 10:28:50 free 25G
+total 897 s; glb exists True
+[HI3D] pass 1: 1,040,703 points decoded in 3.3 s, 2,045,604 faces in 0.4 s (card 3,756 MiB of 13,598, page-locked RAM 0 MiB)
+[HI3D] pass 2: 5,070,402 points decoded in 35.6 s, 9,937,502 faces in 1.7 s (card 13,696 MiB of 13,704, page-locked RAM 0 MiB)
+[HI3D] pass 3: 8,982,787 points decoded in 120.6 s, 17,560,370 faces in 4.0 s (card 12,730 MiB of 13,853, page-locked RAM 0 MiB)
+[HI3D] the mesh: 1,940,508 faces of 8,781,027 points, scaled by 0.989 into the cube (10.1 s)
+AMD RUNS DONE 10:43:59

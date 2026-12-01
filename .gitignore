@@ -85,3 +85,4 @@ code/whl-rocm/build/
 code/whl-rocm/*.whl
 rocm-tests/*.glb
 rocm-tests/refs/gen-*.log
+rocm-tests/nvidia/**/mesh.glb

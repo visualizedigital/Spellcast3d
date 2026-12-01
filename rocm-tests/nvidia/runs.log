@@ -1,0 +1,32 @@
+=== heavy-1536 pixal3d 17:35:48
+{"batch_id": "4a969bf4", "state": "done", "cancelling": false, "seq": 143, "seconds": 46.7, "part": null, "current": null, "loading": null, "items": {"heavy-1536": {"state": "done", "part": "finish", "parts_done": 11, "fraction": 1.0, "message": "", "step": 0, "total": 0, "result": {"glb_path": "/root/spellcast3d/projects/rocm-test/heavy-1536/mesh/mesh.glb", "seconds": 14.2, "seed": 42, "mode": "single", "views": 1, "warning": null, "ss_retries": 0, "resolution": 1536, "slow": [], "resumed": false}}}, "error": null}
+total 50 s; glb exists True
+[spellcast] Read the mesh decoder from disk in 0.1 s (0.95 GB)
+[spellcast] Read the mesh decoder from disk in 0.1 s (0.95 GB)
+=== heavy-hi3d hi3d 17:36:49
+{"batch_id": "d590b3b9", "state": "done", "cancelling": false, "seq": 228, "seconds": 95.2, "part": null, "current": null, "loading": null, "items": {"heavy-hi3d": {"state": "done", "part": "finish", "parts_done": 15, "fraction": 1.0, "message": "", "step": 0, "total": 0, "result": {"glb_path": "/root/spellcast3d/projects/rocm-test/heavy-hi3d/mesh/mesh.glb", "seconds": 59.4, "seed": 42, "mode": "single", "views": 1, "warning": null, "ss_retries": 0, "resolution": 1536, "slow": [], "resumed": false}}}, "error": null}
+total 95 s; glb exists True
+[HI3D] pass 1: 324,641 points decoded in 0.8 s, 642,606 faces in 0.3 s (card 1,496 MiB of 22,766, page-locked RAM 0 MiB)
+[HI3D] pass 2: 1,395,763 points decoded in 0.5 s, 2,765,660 faces in 0.3 s (card 4,702 MiB of 22,744, page-locked RAM 0 MiB)
+[HI3D] pass 3: 3,314,869 points decoded in 1.0 s, 6,572,666 faces in 0.7 s (card 10,904 MiB of 22,744, page-locked RAM 0 MiB)
+[HI3D] the mesh: 1,957,630 faces of 3,286,256 points (1.0 s)
+=== heavy-hi3d-warm hi3d 17:38:34
+{"batch_id": "ad1808ea", "state": "done", "cancelling": false, "seq": 228, "seconds": 86.9, "part": null, "current": null, "loading": null, "items": {"heavy-hi3d-warm": {"state": "done", "part": "finish", "parts_done": 15, "fraction": 1.0, "message": "", "step": 0, "total": 0, "result": {"glb_path": "/root/spellcast3d/projects/rocm-test/heavy-hi3d-warm/mesh/mesh.glb", "seconds": 54.8, "seed": 42, "mode": "single", "views": 1, "warning": null, "ss_retries": 0, "resolution": 1536, "slow": [], "resumed": false}}}, "error": null}
+total 90 s; glb exists True
+[HI3D] pass 1: 324,641 points decoded in 0.9 s, 642,606 faces in 0.1 s (card 1,496 MiB of 22,766, page-locked RAM 0 MiB)
+[HI3D] pass 2: 1,395,763 points decoded in 0.5 s, 2,765,660 faces in 0.3 s (card 4,702 MiB of 22,744, page-locked RAM 0 MiB)
+[HI3D] pass 3: 3,314,869 points decoded in 1.1 s, 6,572,666 faces in 0.7 s (card 10,904 MiB of 22,744, page-locked RAM 0 MiB)
+[HI3D] the mesh: 1,958,594 faces of 3,286,256 points (1.0 s)
+=== barn-1536 pixal3d 17:40:15
+{"batch_id": "9836a3e2", "state": "done", "cancelling": false, "seq": 146, "seconds": 63.0, "part": null, "current": null, "loading": null, "items": {"barn-1536": {"state": "done", "part": "finish", "parts_done": 11, "fraction": 1.0, "message": "", "step": 0, "total": 0, "result": {"glb_path": "/root/spellcast3d/projects/rocm-test/barn-1536/mesh/mesh.glb", "seconds": 32.3, "seed": 42, "mode": "single", "views": 1, "warning": null, "ss_retries": 0, "resolution": 1536, "slow": [], "resumed": false}}}, "error": null}
+total 65 s; glb exists True
+[spellcast] Read the mesh decoder from disk in 0.1 s (0.95 GB)
+[spellcast] Read the mesh decoder from disk in 0.1 s (0.95 GB)
+=== barn-hi3d hi3d 17:41:30
+{"batch_id": "853f4501", "state": "done", "cancelling": false, "seq": 231, "seconds": 225.4, "part": null, "current": null, "loading": null, "items": {"barn-hi3d": {"state": "done", "part": "finish", "parts_done": 15, "fraction": 1.0, "message": "", "step": 0, "total": 0, "result": {"glb_path": "/root/spellcast3d/projects/rocm-test/barn-hi3d/mesh/mesh.glb", "seconds": 155.5, "seed": 42, "mode": "single", "views": 1, "warning": null, "ss_retries": 0, "resolution": 1536, "slow": [], "resumed": false}}}, "error": null}
+total 226 s; glb exists True
+[HI3D] pass 1: 731,610 points decoded in 1.5 s, 1,450,402 faces in 0.2 s (card 2,602 MiB of 22,764, page-locked RAM 0 MiB)
+[HI3D] pass 2: 3,454,582 points decoded in 1.0 s, 6,815,364 faces in 1.3 s (card 11,682 MiB of 22,742, page-locked RAM 0 MiB)
+[HI3D] pass 3: 7,828,665 points decoded in 4.5 s, 15,397,092 faces in 3.8 s (card 20,044 MiB of 22,742, page-locked RAM 0 MiB)
+[HI3D] the mesh: 1,958,362 faces of 7,701,380 points, scaled by 0.986 into the cube (2.8 s)
+RUNS DONE 17:45:26

@@ -1,0 +1,162 @@
+{
+ "barn-1536": {
+  "amd": {
+   "faces": 287790,
+   "pieces": 85,
+   "main_share": 0.989
+  },
+  "nvidia": {
+   "faces": 301941,
+   "pieces": 2,
+   "main_share": 1.0
+  },
+  "surface_distance": {
+   "mean": 0.00213,
+   "p95": 0.00409
+  },
+  "seconds": {
+   "amd": 324.4,
+   "nvidia": 63.0
+  }
+ },
+ "barn-hi3d": {
+  "amd": {
+   "faces": 298320,
+   "pieces": 1,
+   "main_share": 1.0
+  },
+  "nvidia": {
+   "faces": 299354,
+   "pieces": 1,
+   "main_share": 1.0
+  },
+  "surface_distance": {
+   "mean": 0.00152,
+   "p95": 0.00295
+  },
+  "seconds": {
+   "amd": 1367.3,
+   "nvidia": 225.4
+  }
+ },
+ "bunker-1536": {
+  "amd": {
+   "faces": 300422,
+   "pieces": 217,
+   "main_share": 0.939
+  },
+  "nvidia": {
+   "faces": 299918,
+   "pieces": 178,
+   "main_share": 0.967
+  },
+  "surface_distance": {
+   "mean": 0.00189,
+   "p95": 0.00422
+  },
+  "seconds": {
+   "amd": 190.6,
+   "nvidia": 56.0
+  }
+ },
+ "bunker-hi3d": {
+  "amd": {
+   "faces": 291226,
+   "pieces": 1,
+   "main_share": 1.0
+  },
+  "nvidia": {
+   "faces": 289338,
+   "pieces": 1,
+   "main_share": 1.0
+  },
+  "surface_distance": {
+   "mean": 0.00167,
+   "p95": 0.00334
+  },
+  "seconds": {
+   "amd": 1035.5,
+   "nvidia": 231.7
+  }
+ },
+ "silos-1536": {
+  "amd": {
+   "faces": 301514,
+   "pieces": 59,
+   "main_share": 0.991
+  },
+  "nvidia": {
+   "faces": 299705,
+   "pieces": 10,
+   "main_share": 0.999
+  },
+  "surface_distance": {
+   "mean": 0.00187,
+   "p95": 0.00382
+  },
+  "seconds": {
+   "amd": 201.2,
+   "nvidia": 62.8
+  }
+ },
+ "silos-hi3d": {
+  "amd": {
+   "faces": 294076,
+   "pieces": 1,
+   "main_share": 1.0
+  },
+  "nvidia": {
+   "faces": 289260,
+   "pieces": 2,
+   "main_share": 0.999
+  },
+  "surface_distance": {
+   "mean": 0.00182,
+   "p95": 0.00351
+  },
+  "seconds": {
+   "amd": 941.3,
+   "nvidia": 216.3
+  }
+ },
+ "heavy-1536": {
+  "amd": {
+   "faces": 300967,
+   "pieces": 87,
+   "main_share": 0.977
+  },
+  "nvidia": {
+   "faces": 291885,
+   "pieces": 59,
+   "main_share": 0.965
+  },
+  "surface_distance": {
+   "mean": 0.0023,
+   "p95": 0.00655
+  },
+  "seconds": {
+   "amd": 101.9,
+   "nvidia": 46.7
+  }
+ },
+ "heavy-hi3d": {
+  "amd": {
+   "faces": 291388,
+   "pieces": 1,
+   "main_share": 1.0
+  },
+  "nvidia": {
+   "faces": 294328,
+   "pieces": 1,
+   "main_share": 1.0
+  },
+  "surface_distance": {
+   "mean": 0.00321,
+   "p95": 0.00721
+  },
+  "seconds": {
+   "amd": 227,
+   "nvidia": 86.9
+  }
+ }
+}
