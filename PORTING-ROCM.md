@@ -114,7 +114,15 @@ driver. Results: `rocm-tests/parity/` (`parity.json`, a two-row render per prop)
   (227 vs 87 s drone; buildings 941-1,367 vs 216-232 s). Hi3D's buildings need 19-21 GB on the 4090, more than
   the 9070 XT's 16 GB, so their decodes spill into shared memory (barn pass 3: 492 s) and the desktop lags
 - [ ] Find why AMD's Pixal3D meshes have more loose fragments
-- [ ] Hi3D on 16 GB: smaller decode slabs or the engine's memory ladder, so big props do not spill
+- [x] Speed fixes (2026-12-01): Hi3D's fused kernels were off on AMD (their check failed on one cancelling element
+      of 78,144; `rint` missing from Triton's AMD libdevice): fixed. Pixal3D's int8 GEMMs failed to compile (`rint`):
+      fixed, Hi3D's weights 3.5 -> 2.1 GB on the card. Drone Hi3D 227 -> 200 s; **barn Hi3D 1,367 -> 635 s**
+      (pass 3 decode 492 -> 34 s: no first-run tuning, no spill). NVIDIA: 87 / 225 s
+- [x] Profiled (py-spy, `PYSPY_OUT=` on `run_pixal3d_batch.py`): what remains is Hi3D's last sampling pass
+      (`hi3d_p3`), attention-bound. torch SDPA's flash kernel runs at head size 96 on gfx1201 at ~45 TFLOPS
+      (`rocm-tests/tools/sdpa_hd96.py`); NVIDIA runs flash_attn + int8 SageAttention there
+- [ ] SageAttention's Triton kernels on AMD (int8 Q.K^T; `pixal3d/modules/sage_triton.py` needs AMD versions of its
+      PTX `rcp.approx` and `rint`), the next speed step for Hi3D and the flows
 
 ## Known facts
 
