@@ -6,8 +6,8 @@
 	shallow = true
 [submodule "pixal3d"]
 	path = code/pixal3d
-	url = https://github.com/IgorAherne/Pixal3D.git
-	branch = spellcast3d
+	url = https://github.com/visualizedigital/Pixal3D.git
+	branch = rocm
 	ignore = untracked
 	shallow = true
 [submodule "instant-meshes"]
@@ -30,7 +30,7 @@
 	shallow = true
 [submodule "hi3d"]
 	path = code/hi3d
-	url = https://github.com/IgorAherne/Hi3Dv1.0.git
-	branch = spellcast3d
+	url = https://github.com/visualizedigital/Hi3Dv1.0.git
+	branch = rocm
 	ignore = untracked
 	shallow = true
