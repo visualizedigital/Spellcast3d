@@ -2,6 +2,8 @@
 
 The **joined inner-shell cut** creates the current AMD barn's fragments. It split one remesh component into 28,139 face-bearing pieces. Normal cleanup left 185 pieces in the GLB. On the same decoded and remeshed arrays, preserving the two joined shells while still removing separate inner shells left **2 pieces** before UVs. The RTX 4090 GLB also has 2. Seed 42, resolution 1536, staged launcher, 300,000-face target.
 
+CuMesh's shared ray–triangle predicate produces false hits on this mesh. Correcting its denominator in a private build changed the cut and **increased the final count to 357**. Both candidate walls still failed the launcher's 70% hollow test. The barn supports an opt-in setting to preserve joined inner walls. It provides no evidence for a HIP-specific wheel fix.
+
 ## Barn results, 2026-12-01
 
 | Stage | AMD pieces | Keep joined shells | AMD area outside largest (%) |
@@ -29,13 +31,25 @@ The **joined inner-shell cut** creates the current AMD barn's fragments. It spli
 | 1,214,857 | 329 (32.13%) | 620 (60.55%) | 975 / 1,048,576 |
 | 86,410 | 524 (51.17%) | 647 (63.18%) | 789 / 1,048,576 |
 
-All 1,764 ray disagreements were in the same direction. The geometric reference changed 291 and 123 point votes, but still fell 97 and 70 votes short. The shared CuMesh determinant floor can produce this kind of false hit (CPU fixture below). The direct vote check holds candidate faces fixed. The earlier inside test uses the same triangle predicate to form candidates, so changing it can also change their connectivity and which points get sampled. This indirect effect has yet to be measured.
+Removing the shared determinant floor resolved **all 1,764 original ray disagreements** on these exact samples. It introduced three new disagreements. The private build matched Embree on every point vote and fell 97 and 70 points short of keeping the shells. This establishes a real geometric error in the shared predicate and rules it out as the deciding vote for either original shell.
+
+The same private build then repeated the *entire* classifier on the frozen remesh, including the earlier inside test that forms the candidates. Both paths probed 1,408,273 faces, found 1,409,744 visible faces and removed 22,032 faces on separate inward shells.
+
+| On the same barn remesh | Installed CuMesh | Private denominator change |
+|---|---:|---:|
+| Unseen faces classified inside | 1,326,842 | 1,254,934 |
+| Joined faces cut | 1,301,267 | 1,216,449 |
+| Pieces immediately after cut | 28,171 | 44,250 |
+| Pieces before UVs | 185 (179–189 across four replays) | 357 |
+| Area outside the largest piece before UVs (%) | 2.2665 | 3.4890 |
+
+The newly formed candidates had 1,136,208 and 80,241 faces. The private build and Embree agreed on **634 and 595 points seeing out** (61.91% and 58.11%). Five individual rays disagreed out of 2,097,152. Neither shell reached the 717-point keep threshold. The denominator changed *which faces were cut* and increased fragmentation even though it removed 84,818 fewer faces. It did not change the hollow decision, directly or through candidate selection on this remesh.
 
 ### What differs before cleanup?
 
 The two launchers already had different sparse conditioning sizes in the high-resolution shape pass. The 30 projection blocks released 2,327 MiB on AMD and 2,321 MiB on the 4090. These numbers sum the actual output tensor bytes, rounded to MiB (`code/pixal3d/pixal3d/staged/parts.py:847`). For the same 30 blocks of 1,536 two-byte channels, this implies about 26,471–26,481 versus 26,403–26,413 sparse rows. The remesh face counts also differ (3,036,952 versus 3,018,016). The NVIDIA classifier spared a single 896,009-face hollow. The archive contains only its final GLB and log, so it cannot identify a particular opening or separate attention, decoding, candidate selection and platform arithmetic on common inputs.
 
-An opt-in option supported by the barn control is to preserve joined shells on request while continuing to remove separate inward shells. A more selective option would roll back a proposed joined cut when the mask splits a previously connected parent into many surviving pieces. Keeping the walls costs surface area and uses part of the simplification budget for the interior. The upstream 70% default and the installed ROCm wheel are unchanged.
+**Decision.** Retain the upstream classifier and wheel for this port. Propose an off-by-default **Preserve joined interior walls** setting that skips the joined cut while continuing to remove separate inward shells. This is the exact intervention the 2-piece barn control exercised. It spends part of the simplification and texture budgets on retained interior faces. The measured votes give no basis for tuning a global 70% cutoff from this example. The small-triangle reproducer and same-ray results are suitable for an upstream CuMesh intersection report independently of the parity investigation.
 
 **Evidence.** Host run `projects/gpu-jobs/fragments/barn.JVWTb5/` (`launcher.log:53`, 204 s). The `replays.bQ5pGl/measure/` folder contains `launcher.json`, the four repeat measurements, `control.json`, per-shell ray results and `glbs.json`. `replays.bQ5pGl/parity/parity.json` contains the fresh surface-distance result.
 
@@ -47,7 +61,7 @@ An opt-in option supported by the barn control is to preserve joined shells on r
 | Silos | 59 / 10 | 1,117,688 / 1,144,709 | 0.187 |
 | Bunker | 217 / 178 | 1,211,008 / 1,291,004 | 0.189 |
 
-Distances above come from `rocm-tests/parity/parity.json`. The new CPU counts of face-bearing components confirmed every piece count in this table. None of these GLBs had an isolated welded label. For silos, the loose area was 1.4231% on AMD versus 0.0619% on NVIDIA even though the meshes had similar total area (2.48422 versus 2.48035). The silos stage of origin remains unmeasured.
+Distances above come from `rocm-tests/parity/parity.json`. The new CPU counts of face-bearing components confirmed every piece count in this table. None of these GLBs had an isolated welded label. For silos, the loose area was 1.4231% on AMD versus 0.0619% on NVIDIA even though the meshes had similar total area (2.48422 versus 2.48035). The logs show both classifiers cut joined faces (695,196 AMD, 724,949 NVIDIA) in addition to separate shells (422,492 and 419,760 faces). Neither log reports keeping a hollow. The archives contain only the final meshes and logs. They cannot establish whether the silos already had loose parts before the cut.
 
 - In the AMD barn, 24,848 of the removed faces were on separate inward-facing shells. The other 1,359,360 came from the joined-shell pass. On NVIDIA all 12,394 removed faces were on separate shells. It explicitly spared a hollow with 896,009 faces. See `projects/rocm-test/barn-1536/launcher.log:64` and `rocm-tests/nvidia/barn-1536/launcher.log:51`.
 - The archived AMD barn and silos both logged the int8 compilation fallback. Their geometry reflects both the different attention arithmetic and the fallback. The original logs omit the actual sample fractions. They do not establish proximity to the 70% cutoff.
@@ -93,14 +107,14 @@ Embree was installed in `projects/gpu-jobs/fragments/cpu-deps` with `code/venvs/
 
 The manager ran `frag_job.sh capture barn`, `frag_job.sh replay barn` and `frag_job.sh measure barn` on the host under the shared GPU lock. The launcher needs the full-prop memory budget. Replay and mesh analysis use `MemoryMax=8G` and `MemorySwapMax=0`. All three exited 0. No NVIDIA intermediate dump is available for a same-input cross-vendor replay.
 
-### Next host probe
+### Completed barn predicate replay
 
-One replay tests whether the denominator floor affects the earlier candidate selection. It starts at the captured AMD remesh, uses the decoded triangles for the BVH, and leaves the 70% rule active. First it retraces the exact original rays. Then it recomputes which faces are inside, retests the resulting shells, and runs normal cleanup through the pre-UV mesh. One short GPU pass and capped CPU checks, approximately 30–60 s total. Diffusion and texture baking are unnecessary here.
+The manager ran the following command on the host under a 12 GB outer cap. It completed in 30 seconds, including the capped CPU checks. It used the decoded triangles for the BVH, the captured AMD remesh and the normal 70% rule.
 
 ```bash
 /usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/rocm-tests/tools/frag_job.sh predicate barn
 ```
 
-The script puts the run in `projects/gpu-jobs/fragments/barn.JVWTb5/predicate.*/` and records the successful directory in `predicate.path`. `original-votes.json` compares individual stock and experimental rays to Embree at the original samples. `replay/geometry-*/classifier.json` contains the **new** candidate sizes, votes and actual removal plan. `new-votes.json` checks those newly sampled rays against Embree. `pieces.json` records the post-cut and final counts and areas. This fixes the remesh and decoded geometry, so any change in candidate membership or the cut mask belongs to post-processing.
+Outputs are in `projects/gpu-jobs/fragments/barn.JVWTb5/predicate.3vdfN9/`. `original-votes.json` compares individual stock and experimental rays to Embree at the original samples. `replay/geometry-jogcfdod/classifier.json` contains the new candidate sizes, votes and removal plan. `new-votes.json` checks the newly sampled rays against Embree. `pieces.json` records the post-cut and final counts and areas.
 
-`frag_build_predicate.py` built `projects/gpu-jobs/fragments/unclamped-v1/` offline from the installed wheel's retained HIP build. Only the leaf's clamped reciprocal is replaced with division by the actual determinant, with an exact-zero determinant treated as a miss. The bounding-box test, BVH builder, RNG and ray directions retain their original code. A control recompile reproduced the installed host and gfx1201 executable code sections. Comparing the control with the experiment, only the BVH GPU code object's executable section differed. The replay verifies both extension files against the build manifest and loads the private extension in its own process. No wheel was installed. All 37 CPU tests passed, including the original-versus-retraced ray comparison. The host result will determine whether joining different candidates changes the barn's hollow decision.
+`frag_build_predicate.py` built `projects/gpu-jobs/fragments/unclamped-v1/` offline from the installed wheel's retained HIP build. The leaf's clamped reciprocal was replaced with division by the actual determinant, with an exact-zero determinant treated as a miss. A control recompile reproduced the installed host and gfx1201 executable code sections. Comparing the control with the experiment, only the BVH GPU code object's executable section differed. The replay verified both extension files against the build manifest and loaded the private extension in its own process. All 37 CPU tests passed, including the original-versus-retraced ray comparison.
