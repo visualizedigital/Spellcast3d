@@ -1,0 +1,208 @@
+diff --git a/cumesh/remeshing.py b/cumesh/remeshing.py
+index ffc7721..6eafbe0 100644
+--- a/cumesh/remeshing.py
++++ b/cumesh/remeshing.py
+@@ -224,6 +224,8 @@ def remesh_narrow_band_dc(
+     quad_indices = connected_voxel_indices[connected_voxel_valid].int()                             # (L, 4)
+     intersected_dir = intersected[connected_voxel_valid].int()
+     del connected_voxel_indices, connected_voxel_valid
++    del coords, intersected                       # upstream PR #45: dead once the quads are known
++    torch.cuda.empty_cache()
+     L = quad_indices.shape[0]
+     
+     # Remove unreferenced vertices
+@@ -232,6 +234,7 @@ def remesh_narrow_band_dc(
+     vert_map = torch.zeros((Nvox,), dtype=torch.int32, device=device)
+     vert_map[unique_verts] = torch.arange(unique_verts.shape[0], dtype=torch.int32, device=device)
+     quad_indices = vert_map[quad_indices]
++    del unique_verts, vert_map                    # upstream PR #45
+     
+     # Construct triangles
+     mesh_vertices = (dual_verts / resolution - 0.5) * scale + center
+@@ -244,6 +247,7 @@ def remesh_narrow_band_dc(
+     normals0 = torch.cross(mesh_vertices[atempt_triangles_0[:, 1]] - mesh_vertices[atempt_triangles_0[:, 0]], mesh_vertices[atempt_triangles_0[:, 2]] - mesh_vertices[atempt_triangles_0[:, 0]])
+     normals1 = torch.cross(mesh_vertices[atempt_triangles_0[:, 2]] - mesh_vertices[atempt_triangles_0[:, 1]], mesh_vertices[atempt_triangles_0[:, 3]] - mesh_vertices[atempt_triangles_0[:, 1]])
+     align0 = (normals0 * normals1).sum(dim=1).abs()
++    del normals0, normals1                        # upstream PR #45
+     # if split 2
+     atempt_triangles_1 = torch.where(
+         (intersected_dir == 1).unsqueeze(1),
+diff --git a/pyproject.toml b/pyproject.toml
+index c80e1a4..65d9aaa 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
+ 
+ [project]
+ name = "cumesh"
+-version = "0.0.1.post7+cu128torch2.8"
++version = "0.0.1.post7+rocm"
+ description = "Cuda mesh utils"
+ requires-python = ">=3.8"
+ readme = "README.md"
+diff --git a/setup.py b/setup.py
+index 8849b10..74f3fe0 100644
+--- a/setup.py
++++ b/setup.py
+@@ -58,8 +58,14 @@ else:
+ # CUDA / ROCm specific
+ # -------------------------------------------------
+ if IS_HIP:
+-    archs = os.getenv("GPU_ARCHS", "native").split(";")
++    # No --offload-arch=native by default (it finds no agent under WSL2): torch adds one --offload-arch per
++    # PYTORCH_ROCM_ARCH entry; GPU_ARCHS adds more.
++    archs = [a for a in os.getenv("GPU_ARCHS", "").split(";") if a]
+     nvcc_flags += [f"--offload-arch={arch}" for arch in archs]
++    # Point hipcc at the ROCm the build names (e.g. the rocm-sdk wheel's root), not another one on the system
++    # (/opt/rocm, /usr/include/hip): mixed HIP headers clash with rocPRIM (Cardboard-box-a/CuMesh port).
++    if os.getenv("ROCM_PATH"):
++        nvcc_flags += [f"--hip-path={os.environ['ROCM_PATH']}"]
+ else:
+     # CUDA only
+     if IS_WINDOWS:
+@@ -115,10 +121,9 @@ ext_modules = [
+         ],
+         extra_compile_args={
+             "cxx": cxx_flags,
+-            "nvcc": nvcc_flags + [
++            "nvcc": nvcc_flags + ([] if IS_HIP else ["--extended-lambda"]) + [   # hipcc: no --extended-lambda
+                 # The following definitions must be undefined
+                 # since we need half-precision operation.
+-                "--extended-lambda",
+                 "-U__CUDA_NO_HALF_OPERATORS__",
+                 "-U__CUDA_NO_HALF_CONVERSIONS__",
+                 "-U__CUDA_NO_HALF2_OPERATORS__",
+diff --git a/src/atlas.cu b/src/atlas.cu
+index d48031f..eb40c01 100644
+--- a/src/atlas.cu
++++ b/src/atlas.cu
+@@ -323,7 +323,9 @@ static void get_chart_connectivity(
+         M, 0, sizeof(uint64_t) * 8, stream
+     ));
+ 
+-    #if CUDART_VERSION >= 12090
++    #if defined(__HIP_PLATFORM_AMD__)
++        auto reduce_op = ::std::plus<>();     // ROCm: no ::cuda::std (Cardboard-box-a/CuMesh port)
++    #elif CUDART_VERSION >= 12090
+         auto reduce_op = ::cuda::std::plus();
+     #else
+         auto reduce_op = cub::Sum();
+diff --git a/src/clean_up.cu b/src/clean_up.cu
+index e3fff3c..247e15f 100644
+--- a/src/clean_up.cu
++++ b/src/clean_up.cu
+@@ -239,10 +239,18 @@ static __global__ void select_first_in_each_group_kernel(
+ 
+ struct int3_decomposer
+ {
++#if defined(__HIP_PLATFORM_AMD__)
++    // ROCm: hipCUB/rocPRIM decomposers return a ::rocprim::tuple of references (explicit constructor)
++    __host__ __device__ ::rocprim::tuple<int&, int&, int&> operator()(int3& key) const
++    {
++        return ::rocprim::tuple<int&, int&, int&>(key.x, key.y, key.z);
++    }
++#else
+     __host__ __device__ ::cuda::std::tuple<int&, int&, int&> operator()(int3& key) const
+     {
+         return {key.x, key.y, key.z};
+     }
++#endif
+ };
+ 
+ 
+diff --git a/src/connectivity.cu b/src/connectivity.cu
+index d1b68d9..4abd767 100644
+--- a/src/connectivity.cu
++++ b/src/connectivity.cu
+@@ -4,6 +4,11 @@
+ #include <c10/cuda/CUDAStream.h>
+ #include <cub/cub.cuh>
+ 
++#if defined(__HIP_PLATFORM_AMD__)
++// ROCm: hipify maps cub's device algorithms to hipcub:: but not cub::DoubleBuffer / cub::DiscardOutputIterator
++namespace cub = ::hipcub;
++#endif
++
+ 
+ namespace cumesh {
+ 
+diff --git a/src/dtypes.cuh b/src/dtypes.cuh
+index bff560c..f951c39 100644
+--- a/src/dtypes.cuh
++++ b/src/dtypes.cuh
+@@ -13,7 +13,7 @@ namespace cumesh {
+ struct __align__(16) Vec3f {
+     float x, y, z;
+ 
+-    __device__ __forceinline__ Vec3f();
++    __host__ __device__ __forceinline__ Vec3f();
+     __device__ __forceinline__ Vec3f(float x, float y, float z);
+     __device__ __forceinline__ Vec3f(float3 v);
+     __device__ __forceinline__ Vec3f operator+(const Vec3f& o) const;
+@@ -55,7 +55,7 @@ struct __align__(16) QEM
+ };
+ 
+ 
+-__device__ __forceinline__ Vec3f::Vec3f() {
++__host__ __device__ __forceinline__ Vec3f::Vec3f() {
+     x = 0.0f;
+     y = 0.0f;
+     z = 0.0f;
+diff --git a/src/io.cu b/src/io.cu
+index 579cf16..2292246 100644
+--- a/src/io.cu
++++ b/src/io.cu
+@@ -92,6 +92,19 @@ static torch::Tensor buffer_to_tensor(const Buffer<T> buffer) {
+             cudaMemcpyDeviceToDevice
+         ));
+     } else {
++#if defined(__HIP_PLATFORM_AMD__)
++        // ROCm: hipMemcpy2D corrupts memory on gfx1201 (Cardboard-box-a/CuMesh port); a strided torch copy
++        // on the current stream does the same pitch-dropping copy.
++        auto src = torch::from_blob(
++            buffer.ptr, {(int64_t)count, (int64_t)sizeof(T)},
++            torch::dtype(torch::kUInt8).device(torch::kCUDA)
++        ).narrow(1, 0, dst_bytes);
++        auto dst = torch::from_blob(
++            tensor.data_ptr(), {(int64_t)count, (int64_t)dst_bytes},
++            torch::dtype(torch::kUInt8).device(torch::kCUDA)
++        );
++        dst.copy_(src);
++#else
+         CUDA_CHECK(cudaMemcpy2D(
+             tensor.data_ptr(),
+             dst_bytes,
+@@ -101,6 +114,7 @@ static torch::Tensor buffer_to_tensor(const Buffer<T> buffer) {
+             count,
+             cudaMemcpyDeviceToDevice
+         ));
++#endif
+     }
+ 
+     return tensor;
+@@ -112,6 +126,17 @@ void CuMesh::init(const torch::Tensor& vertices, const torch::Tensor& faces) {
+     size_t num_faces = faces.size(0);
+     this->vertices.resize(num_vertices);
+     this->faces.resize(num_faces);
++#if defined(__HIP_PLATFORM_AMD__)
++    // ROCm: hipMemcpy2D corrupts memory on gfx1201 (Cardboard-box-a/CuMesh port). Source and destination rows
++    // have the same width here (float3 / int3 are 12 bytes), so it is one contiguous copy.
++    static_assert(sizeof(float3) == sizeof(float) * 3 && sizeof(int3) == sizeof(int) * 3, "packed rows");
++    auto vertices_c = vertices.contiguous();
++    auto faces_c = faces.contiguous();
++    CUDA_CHECK(cudaMemcpy(this->vertices.ptr, vertices_c.data_ptr<float>(), num_vertices * sizeof(float3),
++                          cudaMemcpyDeviceToDevice));
++    CUDA_CHECK(cudaMemcpy(this->faces.ptr, faces_c.data_ptr<int>(), num_faces * sizeof(int3),
++                          cudaMemcpyDeviceToDevice));
++#else
+     CUDA_CHECK(cudaMemcpy2D(
+         this->vertices.ptr,
+         sizeof(float3),
+@@ -130,6 +155,7 @@ void CuMesh::init(const torch::Tensor& vertices, const torch::Tensor& faces) {
+         num_faces,
+         cudaMemcpyDeviceToDevice
+     ));
++#endif
+ }
+ 
+ 
