@@ -78,8 +78,10 @@ each behind a backend switch. Validate each swapped layer against a dense `conv3
       in `nn/fused.py` (the PTX one cannot compile; bit-exact). Models (11.4 GB) in `models/hi3d`.
       Heavy drone end to end through the launcher: **works**, one-piece 291k-face mesh, crisp payload detail, props
       thickened to paddles (grid 192). Renders: `rocm-tests/heavy-hi3d-*.png`
-- [ ] **Hi3D is slow: 1,087 s per prop**, the decode passes 177 / 239 / 502 s. Suspect: the streamed decode makes a
-      fresh flex_gemm neighbour map per slab per conv (spconv reused its index pairs). Profile, then cache
+- [x] Hi3D speed: the first run's 1,087 s was **one-off Triton tuning + compile** (50 autotunes, 5-18 s each on
+      AMD). Warm rerun **227 s**, decodes 1.3 / 4.4 / 10.4 s, 0 autotunes (`flex_gemm`'s `autotune_cache.json` and
+      `~/.triton/cache` persist). The neighbour map is not the cost (2-7 ms/call: `rocm-tests/tools/hi3d_conv_bench.py`)
+- [ ] Pay the tuning at install time on AMD (Spellcast's calibration step), so an artist's first prop is not 18 min
 - [ ] **LATO.2**: a `flex_gemm` backend beside `lato2/modules/sparse/conv/conv_spconv.py` (model it on Pixal3D's
       `conv_flex_gemm.py`)
 - [ ] **TriFlow**: the same in `third_party/TRELLIS` and `third_party/Direct3D-S2`; its ADPNCL licence needs a dated

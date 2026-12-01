@@ -1,0 +1,59 @@
+[spellcast] Starting Pixal3D from /home/ryan/spellcast3d-rocm/code/pixal3d on 127.0.0.1:7861 (attention flash_attn). Its models are read from disk when a 3D model needs them.
+[PRECISION] ROCm (gfx1201, HIP 7.13.26162): the ampere profile with attention sdpa, NAF in torch, convolutions flex_gemm
+[PRECISION] the attention backend flash_attn cannot be used on ROCm (ModuleNotFoundError): sdpa runs instead
+[SPARSE] Conv backend: flex_gemm; Attention backend: sdpa
+[spellcast] Read 3,424 MB of GPU libraries, compiled kernels and the first AI models into the file cache in 3.2 s, ahead of the first 3D model.
+/home/ryan/spellcast3d-rocm/code/spellcast/launchers/pixal3d_server.py:522: FutureWarning: torch.cuda._set_allocator_settings is deprecated. Use torch._C._accelerator_setAllocatorSettings instead.
+  torch.cuda.memory._set_allocator_settings("expandable_segments:False")
+[PRECISION] the attention backend flash_attn cannot be used on ROCm (ModuleNotFoundError): sdpa runs instead
+[ATTENTION] Using backend: sdpa
+[spellcast] Pixal3D is ready.
+* Running on local URL:  http://127.0.0.1:7861
+* To create a public link, set `share=True` in `launch()`.
+[spellcast] Batch e06b8b6f: 1 of 1 props to make
+[spellcast] Mesh for heavy-hi3d-warm: /home/ryan/spellcast3d-rocm/projects/rocm-test/heavy-hi3d-warm/reference.png (quality 1536, seed 42, detail 300000, texture 4096)
+[spellcast] Picture: 1024x1024 px, own transparency (no background removal)
+[spellcast] Read the camera model from disk in 1.9 s (1.31 GB)
+MIOpen(HIP): Warning [ParseAndLoadDb] File is unreadable: "/home/ryan/spellcast3d-rocm/code/venvs/pixal3d/lib/python3.11/site-packages/_rocm_sdk_libraries_gfx120X_all/share/miopen/db/gfx1201_32.HIP.fdb.txt"
+[spellcast] Read the picture model from disk in 1.0 s (1.21 GB)
+[EXACT] ss: the original's arithmetic (PIXAL3D_COARSE_EXACT)
+[FUSED] the flows' blocks run fused elementwise kernels (PIXAL3D_FUSED: rounded)
+[spellcast] Read the rough shape model from disk in 1.9 s (5.36 GB)
+[spellcast] Read the rough shape decoder from disk in 0.1 s (0.15 GB)
+[spellcast] Blocked-out shape 1/3 (default settings, 6 s): 0% of its columns reach the edge of the grid, 0% solid from it (limits 30% and 30%).
+[PROJ-CACHE] ss heavy-hi3d-warm: proj_linear's answers kept across the conditional steps in 30 of 30 blocks (360 MiB), dropped
+[spellcast] Read the Hi3D picture model from disk in 0.3 s (1.22 GB)
+[spellcast] Read the Hi3D picture model (CLIP) from disk in 0.2 s (1.21 GB)
+[SPARC3D] sparse convolutions: flex_gemm
+[INT8] the int8 GEMMs do not run on this card (RuntimeError: CompilationError: at 11:8:
+def quant_rows_kernel(X, Q, S, SM, M, K, stride_x, stride_q, stride_s,
+                      GROUP: tl.constexpr, NG: tl.constexpr, BLOCK_K: tl.constexpr, HAS_SMOOTH: tl.constexpr):
+    # HAS_SMOOTH: x * SM[K], SM = 1 / s (SmoothQuant's per-input-channel divisor s; the wei); the flows keep their bfloat16 layers
+[spellcast] Read the Hi3D shape model from disk in 0.9 s (3.68 GB)
+[FUSED] the fused kernels are off on this card: norm_modulate (modulated) differs from the eager ops by more than two rounding steps
+[spellcast] Read the Hi3D mesh decoder from disk in 0.9 s (0.38 GB)
+[HI3D] pass 1: 326,738 points decoded in 1.3 s, 647,240 faces in 0.5 s (card 1,570 MiB of 13,391, page-locked RAM 0 MiB)
+[spellcast] Read the Hi3D detail model from disk in 0.7 s (3.68 GB)
+[spellcast] Read the Hi3D mesh decoder from disk in 0.9 s (0.38 GB)
+[HI3D] pass 2: 1,397,035 points decoded in 4.4 s, 2,769,756 faces in 0.3 s (card 4,722 MiB of 13,247, page-locked RAM 0 MiB)
+[spellcast] Read the Hi3D detail model from disk in 0.4 s (3.68 GB)
+[spellcast] Read the Hi3D mesh decoder from disk in 0.9 s (0.38 GB)
+[HI3D] pass 3: 3,295,348 points decoded in 10.4 s, 6,537,854 faces in 0.6 s (card 10,152 MiB of 13,322, page-locked RAM 0 MiB)
+[HI3D] the mesh: 1,924,876 faces of 3,269,034 points (1.5 s)
+[spellcast] Read the shape encoder from disk in 0.1 s (0.71 GB)
+[NAF] natten cannot be imported (ModuleNotFoundError: No module named 'natten'): NAF is built with the torch attention
+[spellcast] Read the picture detail model from disk in 0.1 s (0.00 GB)
+[NAF] the neighborhood attention runs in plain torch (natten cannot be imported)
+[spellcast] Read the texture model from disk in 0.6 s (5.55 GB)
+[PROJ-CACHE] tex heavy-hi3d-warm: proj_linear's answers kept across the conditional steps in 30 of 30 blocks (938 MiB), dropped
+[spellcast] Read the texture decoder from disk in 0.1 s (0.95 GB)
+/home/ryan/spellcast3d-rocm/code/venvs/pixal3d/lib/python3.11/site-packages/cumesh/remeshing.py:247: UserWarning: Using torch.cross without specifying the dim arg is deprecated.
+Please either pass the dim explicitly or simply use torch.linalg.cross.
+The default value of dim will change to agree with that of linalg.cross in a future release. (Triggered internally at /__w/TheRock/TheRock/external-builds/pytorch/pytorch/aten/src/ATen/native/Cross.cpp:63.)
+  normals0 = torch.cross(mesh_vertices[atempt_triangles_0[:, 1]] - mesh_vertices[atempt_triangles_0[:, 0]], mesh_vertices[atempt_triangles_0[:, 2]] - mesh_vertices[atempt_triangles_0[:, 0]])
+[spellcast] Removed the hidden inner copy of the surface: 555,860 of 1,227,580 faces (45%; 555,860 as separate pieces; none that can be seen from outside; 2 s).
+[spellcast] Closed 134 small holes the remesh left (fans up to 0.06 of the box in perimeter).
+[spellcast] Joined 2,549 small UV islands onto their neighbours (2.0 s).
+[spellcast] Streak check: 0.0% of the surface runs along the camera axis (limit 15%).
+[spellcast] Mesh saved to /home/ryan/spellcast3d-rocm/projects/rocm-test/heavy-hi3d-warm/mesh/mesh.glb in 217 s
+[spellcast] Batch e06b8b6f done: 1 of 1 props made in 246 s
