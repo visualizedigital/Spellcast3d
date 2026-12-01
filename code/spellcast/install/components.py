@@ -36,11 +36,11 @@ TORCH_DIST = f"torch-{TORCH[0].partition('==')[2]}.dist-info"
 
 
 class TorchBuild(NamedTuple):
-    """A build of the pinned PyTorch: its package index, its packages, torchaudio's, and the packages that go over
+    """A build of the pinned PyTorch: its package index, its packages, additional Pixal3D packages, and the packages that go over
     its own CUDA libraries as a venv's last pip step (cuda_over)."""
     index: str
     torch: tuple[str, str]
-    audio: str
+    pixal_extras: tuple[str, ...]
     over: tuple[str, ...] = ()
 
     @property
@@ -48,12 +48,15 @@ class TorchBuild(NamedTuple):
         return f"torch-{self.torch[0].partition('==')[2]}.dist-info"
 
 
-CU128 = TorchBuild(TORCH_INDEX, TORCH, TORCHAUDIO)
+CU128 = TorchBuild(TORCH_INDEX, TORCH, (TORCHAUDIO,))
 # Linux's cu128 build has no kernels for cards older than the RTX 20 series (Windows' has). There a GTX 10xx gets
 # the cu126 build of the same PyTorch, and CUDA 12.8's runtime and cuBLAS over its own: the prebuilt wheels are
 # compiled with CUDA 12.8, and cuBLAS 12.8 is what every other install computes with.
 CU126 = TorchBuild("https://download.pytorch.org/whl/cu126", ("torch==2.8.0+cu126", "torchvision==0.23.0+cu126"),
-                   "torchaudio==2.8.0+cu126", sdcpp.CUDA_PACKAGES)
+                   ("torchaudio==2.8.0+cu126",), sdcpp.CUDA_PACKAGES)
+ROCM = TorchBuild("https://rocm.nightlies.amd.com/v2/gfx120X-all/",
+                  ("torch==2.11.0+rocm7.13.0a20260425", "torchvision==0.26.0+rocm7.13.0a20260425"),
+                  ("rocm[libraries,devel]==7.13.0a20260425",))
 CU126_BELOW = 7.0       # compute capability
 
 
@@ -72,7 +75,11 @@ def torch_build() -> TorchBuild:
         # No card answers (a driver update before its reboot): the build the tools already have, so that their
         # fingerprints stand and nothing is installed anew for a card that is still the same.
         installed = {venvs.torch_dist(paths.venv_dir(venv_id)) for venv_id in paths.ALL_VENV_IDS}
+        if ROCM.dist in installed:
+            return ROCM
         return CU126 if CU126.dist in installed else CU128
+    if card.amd:
+        return ROCM
     return linux_torch_build(card.compute_cap)
 
 
@@ -156,8 +163,7 @@ IMESH_REQUIREMENTS = Path(__file__).with_name("requirements-imesh.txt")
 IMESH_WHEEL_GLOB = "instant_meshes_brush-*-cp311-*.whl"
 # Versions of a tested Pixal3D venv, used as constraints by a fresh install (see the file's header).
 PIXAL3D_CONSTRAINTS = Path(__file__).with_name("constraints-pixal3d.txt")
-# Pixal3D's own models folder, a junction to models/pixal3d (install/models.py). HF_HOME = this folder
-# (install.py's HF_HOME is <repo>/models: the same folder, NTFS ignores case).
+# Pixal3D's own MODELS folder links to models/pixal3d (install/models.py).
 PIXAL3D_MODELS = paths.PIXAL3D_MODELS_LINK
 PIXAL3D_MODELS_BYTES = 27_500_000_000  # all of it (measured 27.497 GB at c809a01; the models are the same at the pin), for the download progress
 # What the installer says when the faster-loading copies of the flow models (models.PIXAL3D_COPIES_MODULE) were
@@ -600,15 +606,7 @@ class Forge(Component):
                 "torch": " ".join(torch_build().torch), "gradio": FORGE_GRADIO}
 
     def supported(self, gpu_info: gpu.GpuInfo | None) -> tuple[bool, str]:
-        # No NVIDIA GPU is final for this PC (not a failure to retry with a pause at every start).
-        # It is re-checked at each start, so installing a card or its driver later installs Forge.
-        # A too-old driver is NOT this case: preflight blocks it as a fixable failure.
-        if gpu_info is None:
-            return False, ("No NVIDIA graphics card was found (or its driver is not installed). Forge Neo needs "
-                           "one to make images; you can still bring your own images. If this PC has an NVIDIA "
-                           "card, install its latest driver from https://www.nvidia.com/drivers and start "
-                           "Spellcast3D again: Forge Neo is then installed by itself.")
-        return True, ""
+        return gpu.forge_supported(gpu_info)
 
     def install(self, ctx: Ctx) -> None:
         ctx.step("Downloading PyTorch (3.5 GB)", until=0.6)
@@ -847,6 +845,13 @@ def pixal3d_calibration_work(gpu_info: gpu.GpuInfo | None = None,
         return "it is calibrated once for this PC's graphics card"
     if not isinstance(record, dict) or record.get("version") != PIXAL3D_CALIBRATION:
         return "it is calibrated once more for this PC's graphics card (a new version of the calibration)"
+    if info.amd:
+        # rocminfo and torch can spell the card name or UUID differently. The kernels belong to
+        # the gfx target and torch build. A failed warm-up tunes on demand until explicitly retried.
+        if (record.get("arch") == info.arch and "rocm_flex_gemm" in record
+                and record.get("torch") == ROCM.torch[0].partition("==")[2]):
+            return None
+        return "its sparse convolutions are warmed for this ROCm graphics card"
     here = cards if cards is not None else (_cards() or (info,))
     recorded = _uuid_key(record.get("card_uuid"))
     if recorded and any(getattr(c, "uuid", "") for c in here):
@@ -1080,6 +1085,8 @@ def pixal3d_calibration_command(only: str = "", skip: str = "", check: bool = Tr
     """The command of Pixal3D's calibration (PIXAL3D_CALIBRATION_MODULE in its venv, run from the fork), or None where
     it cannot run (`check`): a checkout of the fork without it, or a card Pixal3D does not support. only / skip: steps
     (the module's --only / --skip; "spconv" is Hi3D's convolutions' step)."""
+    if only == "spconv" and torch_build() is ROCM:
+        return None  # Hi3D uses flex_gemm; the main install warms it without its models
     if check:
         if not (paths.PIXAL3D_DIR / "pixal3d" / "calibrate.py").is_file():
             return None
@@ -1097,7 +1104,8 @@ def pixal3d_calibration_command(only: str = "", skip: str = "", check: bool = Tr
 
 def pixal3d_calibration_env() -> dict[str, str]:
     """The calibration's environment: Pixal3D's models (offline) and the card's profile (gpu.pixal3d_card_env)."""
-    return {**_pixal3d_models_env(), **gpu.pixal3d_card_env(_card()), "HF_HUB_OFFLINE": "1"}
+    return {**_pixal3d_models_env(), **gpu.pixal3d_card_env(_card()), "HF_HUB_OFFLINE": "1",
+            "FLEX_GEMM_AUTOTUNE_CACHE_PATH": str(paths.PIXAL3D_DIR / "autotune_cache.json")}
 
 
 def pixal3d_sage_wheel_version() -> str:
@@ -1130,7 +1138,7 @@ class Pixal3D(Component):
     starts when a prop is set to Hi3D (spellcast/model_downloads.py "hi3d"): nobody sits through them at the install."""
     id = paths.PIXAL3D
     title = "Pixal3D"
-    about = ("Image to 3D model (needs a GTX 1060 or newer; fastest on RTX 30xx and newer). Downloads about 33 GB, of "
+    about = ("Image to 3D model (NVIDIA GTX 1060 or newer, or Radeon RX 9070 XT on ROCm). Downloads about 33 GB, of "
              "which about 27 GB are AI models (not those already in the models folder), and uses about 55 GB of disk "
              "(14 GB of it faster-loading copies of four of the models). This can take an hour or more. Hi3D, the "
              "optional finer shape, is a separate 11.4 GB download the 3D stage offers.")
@@ -1145,13 +1153,16 @@ class Pixal3D(Component):
 
     def inputs(self) -> dict[str, str]:
         build = torch_build()
+        wheel_pins = {}
+        if build is ROCM:
+            wheel_pins["wheels"] = " ".join(f"{p.name}={wheel_sha256(p)}" for p in prebuilt.rocm_files())
+        elif os.name != "nt":
+            wheel_pins["wheels"] = " ".join(map(prebuilt.pin, prebuilt.PIXAL3D_LINUX))
         return {"source": pixal3d_install_inputs(),
-                "torch": " ".join(build.torch + (build.audio,) + build.over),
+                "torch": " ".join(build.torch + build.pixal_extras + build.over),
                 "post": " ".join(PIXAL3D_GRADIO + (PIXAL3D_SPACES,)),
                 "xet": HF_XET,
-                "hi3d": " ".join(HI3D_PACKAGES),
-                # (only where they are downloads: Windows' wheels are files of the fork's checkout, in "source")
-                **({} if os.name == "nt" else {"wheels": " ".join(map(prebuilt.pin, prebuilt.PIXAL3D_LINUX))})}
+                "hi3d": " ".join(self.hi3d_packages()), **wheel_pins}
 
     def supported(self, gpu_info: gpu.GpuInfo | None) -> tuple[bool, str]:
         return gpu.pixal3d_supported(gpu_info)
@@ -1220,15 +1231,17 @@ class Pixal3D(Component):
         # Pixal3D's installer runs pip with --no-cache-dir. Installing the same torch and the same pinned
         # packages first, through pip's shared cache, means its own pip calls find them already there:
         # torch (3.5 GB) is not downloaded again, and a reinstall downloads none of them again.
-        ctx.step("Downloading PyTorch (3.5 GB)", until=0.12)
         build = torch_build()
-        ctx.pip(self.id, *build.torch, build.audio, "--index-url", build.index, fail=_download_failed(self.title))
+        ctx.step("Installing ROCm PyTorch and SDK" if build is ROCM else "Downloading PyTorch (3.5 GB)", until=0.12)
+        # TheRock carries the GPU stack; ordinary dependencies such as filelock come from PyPI.
+        index_flag = "--extra-index-url" if build is ROCM else "--index-url"
+        ctx.pip(self.id, *build.torch, *build.pixal_extras, index_flag, build.index, fail=_download_failed(self.title))
         ctx.step("Installing Pixal3D's packages", until=0.2)
         general, torch_index = _pixal3d_pip_pins()
         # the tested versions also for install.py's own pip calls (its unpinned dependencies: utils3d's moderngl and
         # glcontext came newer than the tested venv's), where they served the packages above
         constraints = self._pip_tested_versions(ctx, general) if general else None
-        if torch_index:
+        if torch_index and build is not ROCM:
             ctx.pip(self.id, *torch_index, "--index-url", build.index, fail=_download_failed(self.title))
         # install.py's own `pip install spaces` then finds it; --no-deps: spaces' unpinned gradio dependency
         # (hf_xet has none).
@@ -1240,7 +1253,12 @@ class Pixal3D(Component):
             self._download_models(ctx, "--no-pillow-simd", until=0.94, constraints=constraints)
         else:
             self._packages_elsewhere(ctx, constraints)
-            self._download_models(ctx, "--models-only", until=0.94)
+            if build is not ROCM or self.missing_files():
+                self._download_models(ctx, "--models-only", until=0.94)
+            else:
+                ctx.out.line("Using the Pixal3D models already in the models folder.")
+                ctx.run([self._python(), "-c", "import install; raise SystemExit(0 if install.verify_installation() else 1)"],
+                        cwd=paths.PIXAL3D_DIR, env=ctx.env(self.id, _pixal3d_models_env()), fail=_broken(self.title))
         self._make_copies(ctx, until=0.96)
         ctx.step("Checking the installation", until=0.97)
         ctx.pip(self.id, "--no-deps", *PIXAL3D_GRADIO, fail=_download_failed(self.title))
@@ -1250,12 +1268,13 @@ class Pixal3D(Component):
         # below sm_80 the 3D decoders convolve on spconv (the fork's precision profile): Pixal3D's own need there, not
         # only Hi3D's, so a failed spconv install fails Pixal3D's check instead of passing as a warning
         card = _card()
-        spconv = ", spconv.pytorch" if card is not None and card.compute_cap < DECODE_PRODUCTS_BELOW else ""
+        extra_modules = "nvdiffrec_render" if build is ROCM else "natten, pixal3d_kernels"
+        if card is not None and not card.amd and card.compute_cap < DECODE_PRODUCTS_BELOW:
+            extra_modules += ", spconv.pytorch"
         self._verify(ctx, "from gradio import Server\n"
-                          "import spaces, torch, hf_xet, o_voxel, flex_gemm, cumesh, nvdiffrast, natten, pixal3d_kernels"
-                          f"{spconv}\n"
-                          "print('torch', torch.__version__, '| CUDA available:', torch.cuda.is_available())\n"
-                          "if not torch.cuda.is_available(): raise SystemExit('PyTorch cannot use the NVIDIA GPU')\n"
+                          f"import spaces, torch, hf_xet, o_voxel, flex_gemm, cumesh, nvdiffrast, {extra_modules}\n"
+                          "print('torch', torch.__version__, '| GPU available:', torch.cuda.is_available())\n"
+                          "if not torch.cuda.is_available(): raise SystemExit('PyTorch cannot use the GPU')\n"
                           "print('Pixal3D packages OK')")
         # Last, everything it measures being installed - and only when due: an update of Pixal3D's checkout runs
         # install() again, and the card measured at the first install is the same card.
@@ -1363,16 +1382,29 @@ class Pixal3D(Component):
         ctx.pip(self.id, utils3d, utils3d_moge, *tested, fail=_download_failed(self.title))
         # --no-deps, as install.py: MoGe's metadata asks for torch and a source build of FlexGEMM
         ctx.pip(self.id, "--no-deps", moge, fail=_download_failed(self.title))
-        fetch_wheels(ctx, prebuilt.PIXAL3D_LINUX, self.title)
-        ctx.pip(self.id, "--no-deps", "--force-reinstall", *(str(prebuilt.file(p)) for p in prebuilt.PIXAL3D_LINUX),
-                fail=_download_failed(self.title))
+        if torch_build() is ROCM:
+            files = prebuilt.rocm_files()
+            for path in files:
+                if not path.is_file():
+                    project = path.name.partition("-")[0]
+                    raise InstallError(f"Missing {_root_rel(path)}. Build it with "
+                                       f"code/release/wheels-rocm/{project}/build_{project}_rocm.sh.")
+        else:
+            fetch_wheels(ctx, prebuilt.PIXAL3D_LINUX, self.title)
+            files = tuple(prebuilt.file(p) for p in prebuilt.PIXAL3D_LINUX)
+        ctx.pip(self.id, "--no-deps", "--force-reinstall", *map(str, files), fail=_download_failed(self.title))
+
+    @staticmethod
+    def hi3d_packages() -> tuple[str, ...]:
+        return ("pyfqmr==0.5.0",) if torch_build() is ROCM else HI3D_PACKAGES
 
     def _hi3d_packages(self, ctx: Ctx) -> None:
         """Hi3D's packages (HI3D_PACKAGES, after install.py's own pip calls; --no-deps: exact pins that move nothing
         else), checked by importing them. Best effort: a pip or import failure is a warning, never Pixal3D's."""
         try:
-            ctx.pip(self.id, "--no-deps", *HI3D_PACKAGES, fail=_download_failed("Hi3D"))
-            ctx.run([self._python(), "-c", "import spconv.pytorch, pyfqmr; print('Hi3D packages OK')"],
+            ctx.pip(self.id, "--no-deps", *self.hi3d_packages(), fail=_download_failed("Hi3D"))
+            backend = "flex_gemm" if torch_build() is ROCM else "spconv.pytorch"
+            ctx.run([self._python(), "-c", f"import {backend}, pyfqmr; print('Hi3D packages OK')"],
                     cwd=paths.venv_dir(self.id), env=ctx.env(self.id), fail=_broken("Hi3D"))
         except InstallError as e:
             ctx.out.line(f"Warning: {e.reason} {HI3D_LATER}")
@@ -1468,7 +1500,7 @@ def pixal3d_install_inputs() -> str:
     int8_format = pixal3d_copies_format("INT8_FORMAT")
     if int8_format:         # only where the fork has them: an older checkout's install keeps its fingerprint
         files["int8_copies_format"] = int8_format
-    for path in sorted(PIXAL3D_WHL.glob("*")) if PIXAL3D_WHL.is_dir() else ():
+    for path in sorted(PIXAL3D_WHL.glob("*")) if torch_build() is not ROCM else ():
         if path.is_file():
             files["whl/" + path.name] = wheel_sha256(path)
     return state.fingerprint(files)

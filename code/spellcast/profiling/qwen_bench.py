@@ -485,7 +485,7 @@ def guidance_words(args: argparse.Namespace) -> str:
 
 def busy_gpu_warning() -> str | None:
     gpus = gpu.query_gpus()
-    if not gpus or gpus[0].vram_used_mb <= BUSY_GPU_MB:
+    if not gpus or gpus[0].vram_used_mb is None or gpus[0].vram_used_mb <= BUSY_GPU_MB:
         return None
     g = gpus[0]
     return (f"{g.name} already has {g.vram_used_mb:,} of {g.vram_total_mb:,} MB in use (other programs, or the hub's "

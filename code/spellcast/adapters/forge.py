@@ -27,7 +27,7 @@ from typing import Any
 
 import httpx
 
-from .. import forge_config, paths
+from .. import forge_config, gpu, paths
 from .base import LaunchSpec, StageContext, StageError, ToolAdapter
 from .images_common import reference_files, results_patch, save_candidates
 
@@ -54,6 +54,10 @@ class ForgeAdapter(ToolAdapter):
     stage = "images"
     uses_gpu = True
     ui_path = "/"
+
+    def supported(self) -> tuple[bool, str]:
+        card = gpu.primary_gpu()
+        return gpu.forge_supported(card) if card and card.amd else super().supported()
 
     # ---- process lifecycle ----------------------------------------------
     def launch_spec(self, port: int, settings: dict[str, Any]) -> LaunchSpec:

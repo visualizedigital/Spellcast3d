@@ -657,15 +657,22 @@ def link_pixal3d_models(log: Log) -> bool:
 
 
 def pixal3d_one_models_folder() -> None:
-    """Pixal3D's install.py names its models folder MODELS and models, one folder to Windows: where names are
-    case-sensitive, code/pixal3d/models becomes a link to MODELS, so both downloads land in models/pixal3d."""
-    lower = paths.PIXAL3D_MODELS_LINK.with_name("models")
-    if os.name == "nt" or os.path.lexists(lower) or not paths.PIXAL3D_MODELS_LINK.is_dir():
+    """Keep older Linux installs' lowercase Hugging Face and torch caches available through MODELS."""
+    upper = paths.PIXAL3D_MODELS_LINK
+    lower = upper.with_name("models")
+    if os.name == "nt" or not upper.is_dir():
         return
     try:
-        os.symlink(paths.PIXAL3D_MODELS_LINK.name, lower, target_is_directory=True)
+        if not os.path.lexists(lower):
+            os.symlink(upper.name, lower, target_is_directory=True)
+        elif lower.is_dir() and not _same_path(lower, upper):
+            # A standalone install could put hub/ and torch/ in a real lowercase directory
+            # beside MODELS/dinov3. Keep those downloads and either spelling in place.
+            for name in ("hub", "torch"):
+                if (lower / name).is_dir() and not os.path.lexists(upper / name):
+                    _make_link(upper.resolve() / name, (lower / name).resolve())
     except OSError:
-        pass        # a file system that folds case after all, or one without links: nothing to join
+        pass        # a file system without links: new downloads use MODELS
 
 
 def unwrap_copied_folder(log: Log) -> None:

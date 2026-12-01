@@ -1,4 +1,4 @@
-"""NVIDIA GPU detection through nvidia-smi. STDLIB ONLY (used by the installer).
+"""GPU detection through nvidia-smi or rocminfo. STDLIB ONLY (used by the installer).
 
 Facts this module encodes (verified while designing Spellcast3D):
 - torch 2.8.0+cu128 on Windows ships kernels for sm_61..sm_120, so Forge runs
@@ -46,7 +46,7 @@ class GpuInfo:
     name: str
     compute_cap: float          # e.g. 8.6
     vram_total_mb: int
-    vram_used_mb: int
+    vram_used_mb: int | None
     driver_version: str         # e.g. "596.36"
     uuid: str = ""              # e.g. "GPU-5b2e...": the card itself, whatever its index (empty when unknown)
     vendor: str = "nvidia"      # "nvidia" (nvidia-smi) or "amd" (rocminfo, ROCm port: PORTING-ROCM.md)
@@ -70,7 +70,7 @@ class GpuInfo:
 
     def to_dict(self) -> dict:
         d = asdict(self)
-        d["sm"] = self.sm
+        d["sm"] = None if self.amd else self.sm
         return d
 
 
@@ -108,7 +108,7 @@ def _gfx_capability(arch: str) -> float:
 
 def query_amd_gpus(timeout: float = 10.0) -> list[GpuInfo]:
     """All AMD GPUs ROCm sees (rocminfo), or []. rocminfo has no memory-in-use figure (and WSL has no amd-smi), so
-    vram_used_mb is 0. driver_version is "rocm": the NVIDIA driver floor does not apply (driver_ok)."""
+    vram_used_mb is unknown. driver_version is "rocm": the NVIDIA driver floor does not apply (driver_ok)."""
     exe = _rocminfo()
     if exe is None:
         return []
@@ -140,7 +140,7 @@ def query_amd_gpus(timeout: float = 10.0) -> list[GpuInfo]:
             continue
         arch = fields["Name"]
         gpus.append(GpuInfo(index=len(gpus), name=fields.get("Marketing Name") or arch,
-                            compute_cap=_gfx_capability(arch), vram_total_mb=global_kb // 1024, vram_used_mb=0,
+                            compute_cap=_gfx_capability(arch), vram_total_mb=global_kb // 1024, vram_used_mb=None,
                             driver_version="rocm", uuid=fields.get("Uuid", ""), vendor="amd", arch=arch))
     return gpus
 
@@ -272,7 +272,11 @@ def tools_env() -> dict[str, str]:
 
 def pixal3d_supported(gpu: GpuInfo | None) -> tuple[bool, str]:
     if gpu is None:
-        return False, "No NVIDIA GPU was found. Pixal3D needs an NVIDIA GTX 1060 or newer."
+        return False, "Pixal3D could not find a GPU through nvidia-smi or rocminfo."
+    if gpu.amd:
+        if os.name != "nt" and gpu.arch == "gfx1201":
+            return True, ""
+        return False, f"The local Pixal3D HIP wheels are built for gfx1201 on Linux ({gpu.name}, {gpu.arch})."
     if gpu.compute_cap < PIXAL3D_MIN_CC:
         return False, (f"{gpu.name} ({gpu.sm}) is not supported by Pixal3D: it needs a "
                        f"GTX 1060 or newer (compute capability 6.1+).")
@@ -306,10 +310,23 @@ def _retopo_supported(gpu: GpuInfo | None, name: str, min_cc: float) -> tuple[bo
     if gpu is None:
         return False, (f"No NVIDIA GPU was found. {name} needs an NVIDIA GTX 1060 or newer; Instant Meshes "
                        f"(on the CPU) still makes clean meshes.")
+    if gpu.amd:
+        return False, f"{name} is not available on ROCm yet. Instant Meshes runs on the CPU."
     if gpu.compute_cap < min_cc:
         # plain words for the artist (the page shows it on the method's button); the log has gpu.sm
         return False, (f"Your graphics card ({gpu.name}) is too old for {name}: it needs a GTX 1060 or newer. "
                        f"Instant Meshes still makes clean meshes.")
+    return True, ""
+
+
+def forge_supported(gpu: GpuInfo | None) -> tuple[bool, str]:
+    if gpu is not None and gpu.amd:
+        return False, "Forge Neo is not available on ROCm yet. Bring your own images to the Images stage."
+    if gpu is None:
+        return False, ("No NVIDIA graphics card was found (or its driver is not installed). Forge Neo needs "
+                       "one to make images; you can still bring your own images. If this PC has an NVIDIA "
+                       "card, install its latest driver from https://www.nvidia.com/drivers and start "
+                       "Spellcast3D again: Forge Neo is then installed by itself.")
     return True, ""
 
 
@@ -320,6 +337,8 @@ def qwen_supported(gpu: GpuInfo | None) -> tuple[bool, str]:
                        "one to make images; you can still bring your own images. If this PC has an NVIDIA card, "
                        "install its latest driver from https://www.nvidia.com/drivers and start Spellcast3D again: "
                        "Qwen-Image 2.1 is then installed by itself.")
+    if gpu.amd:
+        return False, "Qwen-Image is not available on ROCm yet. Bring your own images to the Images stage."
     if gpu.compute_cap < QWEN_MIN_CC:
         return False, (f"Your graphics card ({gpu.name}) is too old for Qwen-Image 2.1: it needs a GTX 1060 or newer. "
                        f"You can still bring your own images.")

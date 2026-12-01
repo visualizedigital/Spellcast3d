@@ -161,9 +161,10 @@ async function offerRestart(tools) {
 function diagnostics() {
   const vramFill = h('span', { class: 'vram-fill' });
   const vramText = h('span', { class: 'vram-text' });
+  const vramBar = h('div', { class: 'vram-bar' }, vramFill);
   const vram = h('div', { class: 'diag-vram' },
     h('div', { class: 'diag-vram-head' }, h('b', null, 'Video memory'), vramText),
-    h('div', { class: 'vram-bar' }, vramFill));
+    vramBar);
   const rows = Object.fromEntries(TOOLS.map((tool) => {
     const state = h('span', { class: 'state-chip' });
     const message = h('div', { class: 'hint diag-msg' });
@@ -218,14 +219,18 @@ function diagnostics() {
 
   function render() {
     const gpu = store.status?.gpu;
-    if (gpu?.vram_total_mb) {
+    vramBar.hidden = !gpu?.vram_total_mb || gpu.vram_used_mb == null;
+    if (!vramBar.hidden) {
       const f = gpu.vram_used_mb / gpu.vram_total_mb;
       vramFill.style.width = `${Math.round(f * 100)}%`;
       vram.dataset.level = f > 0.92 ? 'high' : f > 0.8 ? 'mid' : 'low';
       vramText.textContent = `${(gpu.vram_used_mb / 1024).toFixed(1)} of ${(gpu.vram_total_mb / 1024).toFixed(0)} GB in use by all programs · ${gpu.name}`;
     } else {
       vramFill.style.width = '0';
-      vramText.textContent = store.status ? 'No NVIDIA graphics card was found.' : '';
+      delete vram.dataset.level;
+      vramText.textContent = gpu
+        ? `${gpu.name} · ${gpu.vram_total_mb ? `${(gpu.vram_total_mb / 1024).toFixed(0)} GB total · ` : ''}usage unavailable`
+        : store.status ? 'No graphics card was found.' : '';
     }
     for (const tool of TOOLS) {
       const st = toolStatus(tool);

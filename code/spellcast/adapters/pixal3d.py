@@ -144,6 +144,8 @@ class Pixal3DAdapter(ToolAdapter):
         attn = (settings.get("pixal3d") or {}).get("attn_backend")
         sage = (settings.get("pixal3d") or {}).get("sage", "auto")
         int8 = (settings.get("pixal3d") or {}).get("int8", "auto")
+        if self._gpu is not None and self._gpu.amd:
+            attn, sage = "sdpa", False
         coarse_exact = (settings.get("pixal3d") or {}).get("coarse_exact")
         return LaunchSpec(
             argv=[str(paths.venv_python(self.tool_id)), str(paths.LAUNCHERS / "pixal3d_server.py"),

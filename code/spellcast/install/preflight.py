@@ -18,6 +18,7 @@ import sys
 import sysconfig
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -79,7 +80,7 @@ def run(todo: list[Component], gpu_info: gpu.GpuInfo | None, *, network: bool,
     if os.name == "nt":
         _check_vc_runtime(r)
     else:
-        _check_system(r, todo)
+        _check_system(r, todo, gpu_info)
     _check_gpu(r, todo, gpu_info)
     _check_disk(r, todo, reinstall)
     if network and todo:
@@ -228,7 +229,7 @@ def c_compiler_problem(driver_library: str | None = None) -> str | None:
     return None
 
 
-def _check_system(r: Report, todo: list[Component]) -> None:
+def _check_system(r: Report, todo: list[Component], gpu_info: gpu.GpuInfo | None = None) -> None:
     """Linux: a 64-bit Intel / AMD processor, a C library as new as the prebuilt files need, a C compiler for the
     tools that run Triton's kernels, and the shared libraries the tools load. A missing compiler or library blocks
     only the tools that need it."""
@@ -246,7 +247,8 @@ def _check_system(r: Report, todo: list[Component]) -> None:
         return
     known = system_libraries()
     compiling = [c.id for c in todo if c.id in TRITON_TOOLS]
-    problem = c_compiler_problem((known or {}).get(DRIVER_LIBRARY)) if compiling else None
+    cuda_library = None if gpu_info and gpu_info.amd else (known or {}).get(DRIVER_LIBRARY)
+    problem = c_compiler_problem(cuda_library) if compiling else None
     for c in todo:      # a tool is told everything it lacks at once
         needs = []
         if problem and c.id in compiling:
@@ -264,20 +266,21 @@ def _check_system(r: Report, todo: list[Component]) -> None:
 def _check_gpu(r: Report, todo: list[Component], gpu_info: gpu.GpuInfo | None) -> None:
     needs_gpu = [c for c in todo if c.uses_gpu]
     if gpu_info is None:
-        msg = ("No NVIDIA graphics card was found (or its driver is not installed). Image and 3D generation "
-               f"need an NVIDIA GPU. If you have one, install its latest driver from {DRIVER_URL} and start again.")
+        msg = ("No supported graphics card was detected. Check that nvidia-smi (NVIDIA) or rocminfo "
+               "(AMD/Linux) can see the graphics card, then start again.")
         if needs_gpu:
             r.block(needs_gpu, msg)
         else:
             r.warnings.append(msg)
         return
-    r.info.append(f"GPU: {gpu_info.name}, {gpu_info.vram_total_mb / 1024:.0f} GB, "
-                  f"compute capability {gpu_info.compute_cap:.1f}, driver {gpu_info.driver_version}")
+    runtime = (f"ROCm, {gpu_info.arch}" if gpu_info.amd else
+               f"compute capability {gpu_info.compute_cap:.1f}, driver {gpu_info.driver_version}")
+    r.info.append(f"GPU: {gpu_info.name}, {gpu_info.vram_total_mb / 1024:.0f} GB, {runtime}")
     others = [card for card in gpu.query_gpus() if card.index != gpu_info.index]
     if others:
         decides = (f"This computer's CUDA_VISIBLE_DEVICES setting ({gpu.own_devices()}) decides that."
                    if gpu.own_devices() else f"graphics_card in {paths.CONFIG_FILE.name} picks another.")
-        r.info.append(f"     (this PC has {len(others) + 1} NVIDIA cards; Spellcast3D uses card {gpu_info.index}, "
+        r.info.append(f"     (this PC has {len(others) + 1} graphics cards; Spellcast3D uses card {gpu_info.index}, "
                       f"not {', '.join(f'{card.index}: {card.name}' for card in others)}. {decides})")
     ok, why = gpu.driver_ok(gpu_info)
     if not ok:
@@ -372,12 +375,14 @@ def _check_internet(r: Report, todo: list[Component]) -> None:
     # Qwen-Image 2.1 uses the GPU without PyTorch: download.pytorch.org must not block it.
     needs_torch = [c for c in todo if c.needs_torch and c.id not in r.blocked]
     if needs_torch:
-        problem = _reachable("https://download.pytorch.org/whl/cu128/")
+        index = torch_build().index.rstrip("/") + "/"
+        host = urllib.parse.urlsplit(index).netloc
+        problem = _reachable(index)
         if problem:
-            r.block(needs_torch, f"Could not reach download.pytorch.org, where PyTorch comes from ({problem}). "
-                                 f"{_advice(problem, 'download.pytorch.org')}")
+            r.block(needs_torch, f"Could not reach {host}, where PyTorch comes from ({problem}). "
+                                 f"{_advice(problem, host)}")
         else:
-            reached.append("download.pytorch.org")
+            reached.append(host)
     # The other servers the components must download from now (e.g. huggingface.co for AI models, github.com for
     # stable-diffusion.cpp): each one checked once, and only for what it is needed for.
     by_host: dict[str, list[Component]] = {}

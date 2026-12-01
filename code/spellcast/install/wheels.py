@@ -45,6 +45,18 @@ LINUX_PINS_FILE = Path(__file__).with_name("linux-wheels.json")
 PIXAL3D_LINUX = ("cumesh", "flex_gemm", "nvdiffrast", "nvdiffrec_render", "o_voxel", "pixal3d_kernels",
                  "sageattention", "flash_attn", "natten")
 
+# Built by code/release/wheels-rocm/<project>/build_<project>_rocm.sh for the pinned
+# gfx1201 torch ABI. These are local build artifacts, so a missing wheel has no download URL.
+ROCM_DIR = paths.CODE / "whl-rocm"
+ROCM_VERSIONS = {"cumesh": "0.0.1.post7+rocm", "flex_gemm": "0.0.1+rocm",
+                 "nvdiffrast": "0.4.0+spellcast3d.1.rocm", "nvdiffrec_render": "0.0.0+rocm",
+                 "o_voxel": "0.0.1+rocm"}
+
+
+def rocm_files() -> tuple[Path, ...]:
+    return tuple(ROCM_DIR / f"{project}-{version}-cp311-cp311-linux_x86_64.whl"
+                 for project, version in ROCM_VERSIONS.items())
+
 
 def _linux_pins() -> dict[str, tuple[str, int, str]]:
     try:
