@@ -1,0 +1,53 @@
+diff --git a/nvdiffrec_render/renderutils/c_src/loss.cu b/nvdiffrec_render/renderutils/c_src/loss.cu
+index aae5272..d53e633 100644
+--- a/nvdiffrec_render/renderutils/c_src/loss.cu
++++ b/nvdiffrec_render/renderutils/c_src/loss.cu
+@@ -21,7 +21,13 @@ __device__ inline float bwdAbs(float x) { return x == 0.0f ? 0.0f : x < 0.0f ? -
+ 
+ __device__ float warpSum(float val) {
+     for (int i = 1; i < 32; i *= 2)
++#if defined(__HIP_PLATFORM_AMD__) || defined(USE_ROCM)
++        // HIP's __shfl_xor_sync wants a 64-bit lane mask; width 32 keeps the
++        // 32-lane groups getWarpSize() assumes, on wave32 and wave64 alike.
++        val += __shfl_xor(val, i, 32);
++#else
+         val += __shfl_xor_sync(0xFFFFFFFF, val, i);
++#endif
+     return val;
+ }
+ 
+diff --git a/setup.py b/setup.py
+index 9d880ac..a82b744 100644
+--- a/setup.py
++++ b/setup.py
+@@ -1,15 +1,21 @@
+ import os
+ import glob
++import torch
+ from setuptools import setup
+ from torch.utils.cpp_extension import BuildExtension, CUDAExtension
+ 
++# ROCm/HIP build: torch hipifies the .cu/.cpp sources itself; there is no libcuda / libnvrtc to link.
++IS_HIP = getattr(torch.version, 'hip', None) is not None
++
+ 
+ c_flags = ['-DNVDR_TORCH']
+ nvcc_flags = ['-DNVDR_TORCH']
+ 
+ ld_flags = []
+ 
+-if os.name == 'posix':
++if IS_HIP:
++    pass
++elif os.name == 'posix':
+     ld_flags = ['-lcuda', '-lnvrtc']
+ elif os.name == 'nt':
+     ld_flags = ['cuda.lib', 'advapi32.lib', 'nvrtc.lib']
+@@ -19,6 +25,7 @@ if 'TORCH_CUDA_ARCH_LIST' not in os.environ:
+ 
+ setup(
+     name='nvdiffrec_render',
++    version=os.environ.get('NVDIFFREC_RENDER_VERSION', '0.0.0'),
+     packages=[
+         'nvdiffrec_render',
+         'nvdiffrec_render.renderutils',

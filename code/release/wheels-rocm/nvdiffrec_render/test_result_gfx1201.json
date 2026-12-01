@@ -1,0 +1,259 @@
+{
+ "xfm_points": {
+  "fwd_abs": 9.5367431640625e-07,
+  "fwd_rel": 9.503652620423964e-08,
+  "bwd_abs": 2.384185791015625e-07,
+  "bwd_rel": 7.486701747438929e-08
+ },
+ "xfm_vectors": {
+  "fwd_abs": 4.76837158203125e-07,
+  "fwd_rel": 5.681281578517883e-08,
+  "bwd_abs": 2.384185791015625e-07,
+  "bwd_rel": 7.681234848178065e-08
+ },
+ "prepare_shading_normal": {
+  "fwd_abs": 2.518296241760254e-06,
+  "fwd_rel": 2.5185063350363635e-06,
+  "bwd_abs": 1.52587890625e-05,
+  "bwd_rel": 8.197470151571906e-07
+ },
+ "lambert": {
+  "fwd_abs": 5.960464477539063e-08,
+  "fwd_rel": 1.8730024464730377e-07,
+  "bwd_abs": 2.9802322387695312e-08,
+  "bwd_rel": 9.615477836177888e-08
+ },
+ "frostbite_diffuse": {
+  "fwd_abs": 3.5762786865234375e-07,
+  "fwd_rel": 1.850364697020268e-07,
+  "bwd_abs": 9.5367431640625e-07,
+  "bwd_rel": 3.632504501638323e-07
+ },
+ "fresnel_shlick": {
+  "fwd_abs": 5.960464477539063e-08,
+  "fwd_rel": 5.960981752650696e-08,
+  "bwd_abs": 4.76837158203125e-07,
+  "bwd_rel": 7.203960450397062e-08
+ },
+ "ndf_ggx": {
+  "fwd_abs": 1.0728836059570312e-06,
+  "fwd_rel": 5.321356297827151e-07,
+  "bwd_abs": 2.288818359375e-05,
+  "bwd_rel": 2.631785719131585e-06
+ },
+ "lambda_ggx": {
+  "fwd_abs": 1.9073486328125e-06,
+  "fwd_rel": 4.422526345138067e-08,
+  "bwd_abs": 0.000244140625,
+  "bwd_rel": 1.0568021480139578e-07
+ },
+ "masking_smith": {
+  "fwd_abs": 1.7881393432617188e-07,
+  "fwd_rel": 1.7915162686676922e-07,
+  "bwd_abs": 1.430511474609375e-06,
+  "bwd_rel": 1.959597994982687e-07
+ },
+ "pbr_specular": {
+  "fwd_abs": 2.4437904357910156e-06,
+  "fwd_rel": 2.6049026473629056e-06,
+  "bwd_abs": 0.0005035400390625,
+  "bwd_rel": 5.912768756388687e-06
+ },
+ "pbr_bsdf[lambert]": {
+  "fwd_abs": 3.4809112548828125e-05,
+  "fwd_rel": 8.377208359888755e-06,
+  "bwd_abs": 0.021240234375,
+  "bwd_rel": 2.6618014089763165e-05
+ },
+ "pbr_bsdf[frostbite]": {
+  "fwd_abs": 2.3126602172851562e-05,
+  "fwd_rel": 9.423097253602464e-06,
+  "bwd_abs": 0.008056640625,
+  "bwd_rel": 1.801900907594245e-05
+ },
+ "image_loss[l1,none]": {
+  "fwd_abs": 0.0,
+  "fwd_rel": 0.0,
+  "bwd_abs": 0.0,
+  "bwd_rel": 0.0
+ },
+ "image_loss[l1,log_srgb]": {
+  "fwd_abs": 0.0,
+  "fwd_rel": 0.0,
+  "bwd_abs": 2.2737367544323206e-11,
+  "bwd_rel": 2.270856612085481e-06
+ },
+ "image_loss[mse,none]": {
+  "fwd_abs": 5.960464477539063e-08,
+  "fwd_rel": 8.90137030751248e-08,
+  "bwd_abs": 2.2737367544323206e-13,
+  "bwd_rel": 8.136122886526209e-08
+ },
+ "image_loss[mse,log_srgb]": {
+  "fwd_abs": 7.450580596923828e-09,
+  "fwd_rel": 7.982342964396594e-08,
+  "bwd_abs": 4.511093720793724e-10,
+  "bwd_rel": 2.2041449483367614e-06
+ },
+ "image_loss[smape,none]": {
+  "fwd_abs": 0.0,
+  "fwd_rel": 0.0,
+  "bwd_abs": 5.820766091346741e-11,
+  "bwd_rel": 9.908793430213336e-08
+ },
+ "image_loss[smape,log_srgb]": {
+  "fwd_abs": 0.0,
+  "fwd_rel": 0.0,
+  "bwd_abs": 1.964508555829525e-10,
+  "bwd_rel": 6.407583441614406e-07
+ },
+ "image_loss[relmse,none]": {
+  "fwd_abs": 2.9802322387695312e-08,
+  "fwd_rel": 1.06467993532533e-07,
+  "bwd_abs": 4.547473508864641e-12,
+  "bwd_rel": 4.670052931032842e-07
+ },
+ "image_loss[relmse,log_srgb]": {
+  "fwd_abs": 7.450580596923828e-09,
+  "fwd_rel": 8.697996634055016e-08,
+  "bwd_abs": 1.1059455573558807e-09,
+  "bwd_rel": 2.212349954788806e-06
+ },
+ "diffuse_cubemap": {
+  "fwd_abs": 9.5367431640625e-07,
+  "fwd_rel": 1.6642009086353937e-06,
+  "bwd_abs": 4.76837158203125e-07,
+  "bwd_rel": 4.704973548541602e-07,
+  "nan_texels": 0,
+  "nan_mismatch": 0
+ },
+ "specular_cubemap_raw[r=0.08]": {
+  "col_rel": 0.0005668850291250666,
+  "wsum_rel": 0.0005668351030918845,
+  "bwd_rel": 0.0005668629520032498,
+  "empty_lobe_texels": 1254
+ },
+ "specular_cubemap_raw[r=0.1]": {
+  "col_rel": 0.0003317969686611984,
+  "wsum_rel": 0.00033178627181103655,
+  "bwd_rel": 0.0003312746819987678,
+  "empty_lobe_texels": 1242
+ },
+ "specular_cubemap_raw[r=0.3]": {
+  "col_rel": 1.783443633279587e-05,
+  "wsum_rel": 1.837132876541154e-05,
+  "bwd_rel": 7.2792589711333275e-06,
+  "empty_lobe_texels": 790
+ },
+ "specular_cubemap_raw[r=0.5]": {
+  "col_rel": 2.720281189695969e-06,
+  "wsum_rel": 2.718976638740899e-06,
+  "bwd_rel": 1.2783925589526256e-06,
+  "empty_lobe_texels": 0
+ },
+ "specular_cubemap_raw[r=1.0]": {
+  "col_rel": 1.5699040971591964e-06,
+  "wsum_rel": 1.6474778281291667e-06,
+  "bwd_rel": 1.2155270224283393e-06,
+  "empty_lobe_texels": 0
+ },
+ "specular_cubemap[r=0.08]": {
+  "fwd_abs": 5.960464477539063e-08,
+  "fwd_rel": 5.962749582977267e-08,
+  "bwd_abs": 0.9994288682937622,
+  "bwd_rel": 999428849664.0,
+  "nan_texels": 1254,
+  "nan_mismatch": 0
+ },
+ "specular_cubemap[r=0.1]": {
+  "fwd_abs": 5.960464477539063e-08,
+  "fwd_rel": 5.962749582977267e-08,
+  "bwd_abs": 0.9998235106468201,
+  "bwd_rel": 999823507456.0,
+  "nan_texels": 1242,
+  "nan_mismatch": 0
+ },
+ "specular_cubemap[r=0.3]": {
+  "fwd_abs": 3.933906555175781e-06,
+  "fwd_rel": 4.6546706471417565e-06,
+  "bwd_abs": 1.0255355834960938,
+  "bwd_rel": 1025535574016.0,
+  "nan_texels": 790,
+  "nan_mismatch": 0
+ },
+ "specular_cubemap[r=0.5]": {
+  "fwd_abs": 8.642673492431641e-07,
+  "fwd_rel": 1.4996948038970004e-06,
+  "bwd_abs": 1.0132789611816406e-06,
+  "bwd_rel": 1.3147930530976737e-06,
+  "nan_texels": 0,
+  "nan_mismatch": 0
+ },
+ "specular_cubemap[r=1.0]": {
+  "fwd_abs": 1.430511474609375e-06,
+  "fwd_rel": 2.7479047730594175e-06,
+  "bwd_abs": 1.3113021850585938e-06,
+  "bwd_rel": 1.3946907984063728e-06,
+  "nan_texels": 0,
+  "nan_mismatch": 0
+ },
+ "build_mips_512": {
+  "nan_per_level": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "seconds": 0.881,
+  "finite": true,
+  "spec_shapes": [
+   [
+    6,
+    512,
+    512,
+    3
+   ],
+   [
+    6,
+    256,
+    256,
+    3
+   ],
+   [
+    6,
+    128,
+    128,
+    3
+   ],
+   [
+    6,
+    64,
+    64,
+    3
+   ],
+   [
+    6,
+    32,
+    32,
+    3
+   ],
+   [
+    6,
+    16,
+    16,
+    3
+   ]
+  ],
+  "const_diffuse_min_max": [
+   0.5229817032814026,
+   0.557839572429657
+  ],
+  "const_spec0_min_max": [
+   0.5,
+   0.5
+  ]
+ },
+ "peak_card_mib": 645
+}
