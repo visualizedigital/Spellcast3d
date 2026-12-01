@@ -1,6 +1,6 @@
 """Drive Pixal3D's launcher as the hub does (adapters/pixal3d.py launch_spec + _start), outside the hub: one prop.
 Runs in the hub venv. usage: run_pixal3d_batch.py <image> <name> <geometry hi3d|pixal3d> [resolution] [port]"""
-import json, shutil, subprocess, sys, time, uuid
+import json, os, shutil, subprocess, sys, time, uuid
 from pathlib import Path
 import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code"))
@@ -15,6 +15,10 @@ argv = [str(paths.venv_python(paths.PIXAL3D)), str(paths.LAUNCHERS / "pixal3d_se
         "--port", str(port), "--attn-backend", "flash_attn", "--sage", "auto", "--int8", "auto", "--coarse-exact", "on",
         "--projects-root", str(paths.PROJECTS)]
 env = paths.clean_env(paths.PIXAL3D, extra=gpu.pixal3d_card_env(gpu.primary_gpu()))
+profile = os.environ.get("PYSPY_OUT")      # profile the launcher with py-spy (it must start the process: no ptrace)
+if profile:
+    argv = [str(Path(sys.executable).with_name("py-spy")), "record", "--rate", "40", "--format", "raw",
+            "--nonblocking", "--idle", "-o", profile, "--"] + argv
 log = open(proj / "launcher.log", "w")
 proc = subprocess.Popen(argv, cwd=paths.PIXAL3D_DIR, env=env, stdout=log, stderr=subprocess.STDOUT)
 base = f"http://127.0.0.1:{port}"; t0 = time.time()
@@ -45,4 +49,12 @@ try:
             time.sleep(5)
         print(f"total {time.time()-t1:.0f} s; glb exists {out.exists()}", flush=True)
 finally:
+    if profile:     # py-spy writes its file on Ctrl-C only (SIGTERM loses it); it then stops the launcher itself
+        import signal
+        proc.send_signal(signal.SIGINT)
+        try:
+            proc.wait(120)
+        except subprocess.TimeoutExpired:
+            pass
+        subprocess.run(["pkill", "-f", f"pixal3d_server.py .*--port {port}"])
     proc.terminate(); proc.wait(30); log.close()
