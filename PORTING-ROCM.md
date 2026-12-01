@@ -113,7 +113,12 @@ driver. Results: `rocm-tests/parity/` (`parity.json`, a two-row render per prop)
 - **Speed, per prop:** Pixal3D 1536 2-5x slower (heavy drone 102 vs 47 s, barn 324 vs 63 s); Hi3D 2.6-6x slower
   (227 vs 87 s drone; buildings 941-1,367 vs 216-232 s). Hi3D's buildings need 19-21 GB on the 4090, more than
   the 9070 XT's 16 GB, so their decodes spill into shared memory (barn pass 3: 492 s) and the desktop lags
-- [ ] Find why AMD's Pixal3D meshes have more loose fragments
+- [ ] Find why AMD's Pixal3D meshes have more loose fragments. Lead (from the logs): the barn's inner-shell
+      cleanup removed 1,384,208 of 3.04M faces (46%) on AMD; NVIDIA removed 12,394 and kept an 896k-face hollow
+      "that opens to the outside" (hard 70% ray-escape threshold, `launchers/pixal3d_server.py` / `pixal3d_guard.py`).
+      Silos removed 38 vs 39%, so not the whole story. Experiment: save one barn's decoded mesh before remesh and
+      replay only geometry post-processing on both machines; count face-bearing pieces per step. The archived AMD
+      barn also predates the int8 fix, so rerun it first
 - [x] Speed fixes (2026-12-01): Hi3D's fused kernels were off on AMD (their check failed on one cancelling element
       of 78,144; `rint` missing from Triton's AMD libdevice): fixed. Pixal3D's int8 GEMMs failed to compile (`rint`):
       fixed, Hi3D's weights 3.5 -> 2.1 GB on the card. Drone Hi3D 227 -> 200 s; **barn Hi3D 1,367 -> 635 s**
@@ -121,8 +126,18 @@ driver. Results: `rocm-tests/parity/` (`parity.json`, a two-row render per prop)
 - [x] Profiled (py-spy, `PYSPY_OUT=` on `run_pixal3d_batch.py`): what remains is Hi3D's last sampling pass
       (`hi3d_p3`), attention-bound. torch SDPA's flash kernel runs at head size 96 on gfx1201 at ~45 TFLOPS
       (`rocm-tests/tools/sdpa_hd96.py`); NVIDIA runs flash_attn + int8 SageAttention there
-- [ ] SageAttention's Triton kernels on AMD (int8 Q.K^T; `pixal3d/modules/sage_triton.py` needs AMD versions of its
-      PTX `rcp.approx` and `rint`), the next speed step for Hi3D and the flows
+- [ ] Attention speed (Codex consult 2026-12-01, gpt-6.2-astra high; ranked below Phase 2: a 1.33x faster `hi3d_p3`
+      saves ~85 s of the barn's 635 s). 45 TFLOPS is ~23% of gfx1201's ~195 TFLOPS dense fp16 WMMA peak. In order:
+  - [ ] Benchmark at Hi3D's real shape (22 heads x 96, packed strides, cross-attn with 2,917 keys), not just
+        `sdpa_hd96.py`'s 16-head case; also time 96 -> 128 padding and returning the SDPA result directly
+        (skip `empty_like` + copy at `sparc3d/nn/sparse/attention/backend.py:36`)
+  - [ ] A newer AOTriton in a side venv: torch here ships 0.11.2; AMD reports a large gfx1201 D=96 fwd gain in
+        0.14.2b (https://github.com/ROCm/aotriton/releases/tag/0.14.2b)
+  - [ ] Hi3D's own `sparc3d/nn/sparse/attention/int8_attention.py` (int8 QK, fp16 PV; this, not Pixal3D's wheel
+        kernel, is what Hi3D uses on NVIDIA): `rint` -> `nearbyint` at line 72-73, a HIP gate separate from
+        `sage.from_env()` in `pixal3d/staged/hi3d.py:403`, retune tiles for wave32 (128x64/4 warps came from a 3060).
+        Triton here already emits `v_wmma_i32_16x16x16_iu8` on gfx1201. Expected gain modest (QK only)
+  - Pixal3D's `sage_triton.py` (PTX `rcp.approx`, `rint`, wheel `_attn_fwd`, fixed D=128) is a bigger job: later
 
 ## Known facts
 
