@@ -73,8 +73,13 @@ spconv is **not ported**: its uses are swapped onto the ported `flex_gemm`. Hi3D
 All three tools use spconv only for 3x3x3 **submanifold** convs (their strided layers are dense `nn.Conv3d`),
 each behind a backend switch. Validate each swapped layer against a dense `conv3d` reference (spconv can't run here).
 
-- [ ] **Hi3D** (`code/hi3d`, runs in Pixal3D's venv): a flex_gemm path in `sparc3d/ops/sparse_backend.py`; the
-      streamed decode (`models/autoencoders/streamed.py`) and `spconv_tuning` bypassed on ROCm; 11.4 GB models
+- [x] **Hi3D** (`code/hi3d` branch `rocm`): flex_gemm backend in `sparc3d/ops/sparse_backend.py` (spconv's weight
+      layout works as is; fp32 rel err 8e-7 vs dense conv3d), streamed decode routed to it, AMDGCN fp16 round trip
+      in `nn/fused.py` (the PTX one cannot compile; bit-exact). Models (11.4 GB) in `models/hi3d`.
+      Heavy drone end to end through the launcher: **works**, one-piece 291k-face mesh, crisp payload detail, props
+      thickened to paddles (grid 192). Renders: `rocm-tests/heavy-hi3d-*.png`
+- [ ] **Hi3D is slow: 1,087 s per prop**, the decode passes 177 / 239 / 502 s. Suspect: the streamed decode makes a
+      fresh flex_gemm neighbour map per slab per conv (spconv reused its index pairs). Profile, then cache
 - [ ] **LATO.2**: a `flex_gemm` backend beside `lato2/modules/sparse/conv/conv_spconv.py` (model it on Pixal3D's
       `conv_flex_gemm.py`)
 - [ ] **TriFlow**: the same in `third_party/TRELLIS` and `third_party/Direct3D-S2`; its ADPNCL licence needs a dated
