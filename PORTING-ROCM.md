@@ -61,6 +61,19 @@ capability thinks it is an RTX 50xx. Every such check needs a ROCm branch (`torc
 - [ ] Forge on ROCm torch
 - [ ] Omnitexture / baking (nvdiffrast; both rasterizers work under WSL, verified 2026-11-30)
 
+### Phase 3b — spconv swapped for flex_gemm (decided 2026-11-30)
+
+spconv is **not ported**: its uses are swapped onto the ported `flex_gemm`. Hi3D's finer detail is the priority.
+All three tools use spconv only for 3x3x3 **submanifold** convs (their strided layers are dense `nn.Conv3d`),
+each behind a backend switch. Validate each swapped layer against a dense `conv3d` reference (spconv can't run here).
+
+- [ ] **Hi3D** (`code/hi3d`, runs in Pixal3D's venv): a flex_gemm path in `sparc3d/ops/sparse_backend.py`; the
+      streamed decode (`models/autoencoders/streamed.py`) and `spconv_tuning` bypassed on ROCm; 11.4 GB models
+- [ ] **LATO.2**: a `flex_gemm` backend beside `lato2/modules/sparse/conv/conv_spconv.py` (model it on Pixal3D's
+      `conv_flex_gemm.py`)
+- [ ] **TriFlow**: the same in `third_party/TRELLIS` and `third_party/Direct3D-S2`; its ADPNCL licence needs a dated
+      `CHANGES.md` entry for every change, made in its own repository
+
 ### Phase 4 — retopology (hardest)
 
 - [ ] Instant Meshes (CPU) — likely works as is
