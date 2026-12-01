@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Host entry points. Hold the shared flock for capture and replay. See reports/fragments.md.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$root"
+job=$root/projects/gpu-jobs/fragments
+py=$root/code/venvs/pixal3d/bin/python
+tool=$root/rocm-tests/tools/frag_replay.py
+phase=${1:?expected capture, replay or measure}
+prop=${2:-barn}
+case "$prop" in barn|silos) ;; *) echo "expected barn or silos" >&2; exit 2 ;; esac
+mkdir -p "$job"
+limited=(systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0)
+if [[ $phase == capture ]]; then
+    run=$(mktemp -d "$job/$prop.XXXXXX")
+    export PIXAL3D_FRAGMENT_DUMP="$run/launcher"
+    made="$root/projects/rocm-test/$prop-frag"
+    echo "Capture log: $run/batch.log"
+    git rev-parse HEAD > "$run/head"
+    git -C code/pixal3d rev-parse HEAD > "$run/pixal3d-head"
+    code/venvs/hub/bin/python rocm-tests/tools/run_pixal3d_batch.py "rocm-tests/refs/$prop.png" \
+        "$prop-frag" pixal3d 1536 7951 > "$run/batch.log" 2>&1 || {
+        if [[ -f $made/launcher.log ]]; then cp "$made/launcher.log" "$run/"; fi
+        exit 1
+    }
+    cp "$made/launcher.log" "$run/"
+    # The batch driver can exit successfully on an item failure. An old GLB is insufficient evidence.
+    grep -Eq 'Batch .* done: 1 of 1 props made' "$run/launcher.log"
+    test -s "$made/mesh/mesh.glb"
+    mkdir -p "$run/amd/$prop-1536/mesh"
+    cp --reflink=auto "$made/mesh/mesh.glb" "$run/amd/$prop-1536/mesh/"
+    # A retry may have left an incomplete first dump. Only a completed geometry has 07-pre-uv.
+    captures=("$run"/launcher/geometry-*/07-pre-uv.npz)
+    if [[ ${#captures[@]} != 1 || ! -f ${captures[0]} ]]; then
+        echo "Expected one completed launcher geometry, inspect $run" >&2
+        exit 1
+    fi
+    dirname "${captures[0]}" > "$run/capture.path"
+    printf '%s\n' "$run" > "$run/latest.tmp"
+    mv "$run/latest.tmp" "$job/$prop.latest"
+    echo "$run"
+    exit
+fi
+
+run=$(cat "$job/$prop.latest")
+dump=$(cat "$run/capture.path")
+if [[ $phase == replay ]]; then
+    series=$(mktemp -d "$run/replays.XXXXXX")
+    status=0
+    echo "Replay and parity logs: $series"
+    for mode in decoded-a decoded-b fixed-a fixed-b control; do
+        options=()
+        case "$mode" in
+            fixed-*) options+=(--fixed-remesh) ;;
+            control)
+                # Change just the cavity vote in a standalone replay. Exercise the opposite of the
+                # actual joined-shell decision (the global 80% safety cap still applies).
+                if ! vote=$("$py" -c 'import json, sys; d=json.load(open(sys.argv[1])); print("keep" if d["removed"] > d["whole"] else "drop")' "$dump/classifier.json"); then
+                    echo "Missing classifier decision for the control" >&2
+                    status=1
+                    continue
+                fi
+                options+=(--fixed-remesh --joined-control "$vote") ;;
+        esac
+        "${limited[@]}" "$py" "$tool" replay "$dump" --out "$series/$mode" "${options[@]}" \
+            > "$series/$mode.log" 2>&1 || { echo "$mode failed (see $series/$mode.log)" >&2; status=1; }
+    done
+    mkdir -p "$series/parity"
+    "${limited[@]}" "$py" rocm-tests/tools/parity_compare.py "$run/amd" rocm-tests/nvidia \
+        "$series/parity" "$prop-1536" > "$series/parity.log" 2>&1 || { echo "Parity failed" >&2; status=1; }
+    printf '%s\n' "$series" > "$series/latest.tmp"
+    mv "$series/latest.tmp" "$run/replays.path"
+    exit "$status"
+fi
+
+if [[ $phase == measure ]]; then
+    # CPU only. Keep analyses sequential and cap each child, including the component graph construction.
+    series=$(cat "$run/replays.path")
+    mkdir -p "$series/measure"
+    export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2
+    export PYTHONPATH="$job/cpu-deps${PYTHONPATH:+:$PYTHONPATH}"
+    status=0
+    for folder in "$dump" "$series"/*/geometry-*; do
+        [[ -f $folder/07-pre-uv.npz ]] || continue
+        name=$(basename "$(dirname "$folder")")
+        "${limited[@]}" "$py" "$tool" stats "$folder" --out "$series/measure/$name.json" \
+            > "$series/measure/$name.log" 2>&1 || { echo "$name stats failed" >&2; status=1; }
+        if [[ $name != control ]]; then
+            "${limited[@]}" "$py" "$tool" cpu-rays "$folder" --out "$series/measure/$name-rays.json" \
+                > "$series/measure/$name-rays.log" 2>&1 || { echo "$name rays failed" >&2; status=1; }
+        fi
+    done
+    "${limited[@]}" "$py" "$tool" stats "$run/amd/$prop-1536/mesh/mesh.glb" \
+        projects/rocm-test/{barn,silos,bunker}-1536/mesh/mesh.glb rocm-tests/nvidia/{barn,silos,bunker}-1536/mesh.glb \
+        --out "$series/measure/glbs.json" > "$series/measure/glbs.log" 2>&1 || status=1
+    echo "Component and ray reports: $series/measure"
+    exit "$status"
+fi
+
+echo "Expected capture, replay or measure" >&2
+exit 2
