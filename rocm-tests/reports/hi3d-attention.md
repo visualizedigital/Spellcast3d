@@ -1,66 +1,89 @@
 # Hi3D attention on gfx1201
 
-Reviewed 2026-12-01. **The HIP int8 kernel cross-compiles to native wave32 integer WMMA.** The production HIP default is SDPA. Choosing a faster path requires the captured token counts, GPU timings, numeric self-check and mesh comparisons below.
+Reviewed 2026-12-01. **Barn pass-3 self-attention took 76.13 ms with int8 QK and fp32 PV accumulation, down from 122.06 ms with interleaved SDPA.** The gfx1201 launcher now selects the 64 × 32 tile with four warps and one stage after a successful device self-check. End-to-end speed, connected components and surface parity with this default await the after runs.
 
-## Archived launcher measurements
+## Fresh launcher baselines
 
-| AMD input, seed 42 at 1536 | Driver total (s) | Sampling P1 + D1 / P2 / P3 (s) | Decode only D1 / D2 / D3 (s) |
+Both controls ran through `run_pixal3d_batch.py` at 1536, seed 42, with `PIXAL3D_HI3D_INT8_ATTN=off`. All six passes used 22 heads, 96 channels per head and 2,917 cross-attention keys. The query counts come from the first transformer block's cross-attention input after spatial downsampling. The sampling timer ends once the latents reach the CPU.
+
+| Prop / pass | Query tokens | Sampling (s) | Decode / extract (s) |
 |---|---:|---:|---:|
-| Heavy drone | 200 | ~10 / ~23 / **~91** | 1.2 / 4.6 / 9.8 |
-| Barn | 635 | ~15 / ~95 / **~342** | 2.3 / 9.7 / 34.1 |
+| Heavy drone P1 | 1,049 | 4.400 | 1.2 / 0.3 |
+| Heavy drone P2 | 4,905 | 25.218 | 4.3 / 0.3 |
+| Heavy drone P3 | 11,918 | **93.673** | 10.1 / 0.6 |
+| Barn P1 | 2,688 | 11.138 | 2.2 / 0.2 |
+| Barn P2 | 12,332 | 98.917 | 9.9 / 1.0 |
+| Barn P3 | 26,086 | **359.495** | 34.6 / 3.0 |
 
-The sampling estimates come from consecutive status polls in `rocm-tests/{heavy,barn}-hi3d-int8.out`. The poller skipped D1 on both jobs, so the first interval includes D1. The decoder's own timings are from `projects/rocm-test/{heavy,barn}-hi3d-int8/launcher.log`. The archived “int8” names refer to the linear layers. Both runs used SDPA for Hi3D attention.
+| Prop | Item result (s) | Driver wall time (s) | Launcher batch (s) |
+|---|---:|---:|---:|
+| Heavy drone | 177.4 | 204 | 211.9 |
+| Barn | 612.7 | 672 | 705.1 |
 
-The released detail checkpoint has 24 blocks, 22 heads, 96 channels per head and a downsampling factor of two. The logs record decoded points. The new baseline trace observes the query rows after downsampling at block 0, along with the actual number of image keys. The heavy drone reference is the original run's PNG in `projects/rocm-test/heavy-hi3d-int8`. Its SHA-256 matches the earlier heavy Hi3D reference. The barn reference matches `rocm-tests/refs/barn.png`.
+The earlier warm AMD runs recorded 200 s and 635 s of driver wall time, with pass 3 estimated at 91 s and 342 s from polling. Their `*-hi3d-int8` directory names refer to int8 linears. The drone image is the archived `projects/rocm-test/heavy-hi3d-int8/reference.png`. The barn image is `rocm-tests/refs/barn.png`. Each matches its historical input by SHA-256. Fresh references, meshes, logs and source hashes are under `projects/gpu-jobs/hi3d-attention/{drone-before,barn-before}/`. The drone control predates the manager's launcher diagnostics fix `a1585a2`. The barn control includes it.
 
-## Changes and checks
+## SDPA at the captured shapes
 
-| Location | Change |
+The benchmark used packed fp16 self QKV, packed cross KV, two warmups and five interleaved synchronized samples per implementation. Timings include flattening the heads as the output projection does. Each pair below gives **self / cross** medians. All 40 dispatch records selected torch flash SDPA.
+
+| Backend and layout | Drone (ms) | Barn (ms) |
+|---|---:|---:|
+| Default, original output copy | 27.31 / 6.94 | 132.08 / 15.03 |
+| Default, packed views and direct return | 26.77 / 6.73 | 131.10 / 14.45 |
+| Default, contiguous including input copies | 27.72 / 7.26 | 129.09 / 15.46 |
+| Default, contiguous inputs prepared before timing | 27.18 / 6.91 | 127.88 / 14.89 |
+| Default, pad to 128 including copies and slice | 33.49 / 8.83 | 156.30 / 18.89 |
+| Forced flash, original output copy | 27.29 / 6.89 | 131.84 / 14.76 |
+| Forced flash, packed views and direct return | 27.27 / 6.73 | 131.30 / 14.62 |
+| Forced flash, contiguous including input copies | 27.48 / 7.20 | 128.93 / 15.27 |
+| Forced flash, contiguous inputs prepared before timing | 27.06 / 6.90 | 127.99 / 14.79 |
+| Forced flash, pad to 128 including copies and slice | 33.68 / 8.88 | 156.29 / 18.92 |
+
+**Direct return was bit-identical on all four shapes.** Its token-major output stride was `(2112, 96, 1)`, matching the original copy and allowing the head flatten to be a view. It reduced default SDPA median latency by 0.74–3.87%. Contiguous packing won only for barn self-attention, by 2.01 ms over packed direct return, and requires materializing all three inputs. The fallback keeps the packed layout and automatic dispatch. Padding used `96**-0.5`, gave relative L2 errors of 0.0052–0.0071% and increased latency on every shape.
+
+## Int8 tile selection
+
+All **15 tiles passed the production device self-check** against fp32 attention. That check exercised both PV modes for self-attention and the then-default fp16 block sums for cross-attention. The full-shape sweep exercised both modes for cross-attention as well. The after launchers will run the cross self-check with the selected fp32 accumulation. The table uses each tile's own interleaved SDPA control to account for GPU timing drift across the sweep. Timings include quantizing Q and K, the K mean, PV, output allocation and the consumer's flatten.
+
+| Pass-3 case | SDPA control (ms) | Selected tile, fp16 / fp32 PV sums (ms) | Speedup with fp32 sums |
+|---|---:|---:|---:|
+| Heavy drone self | 27.02 | 18.22 / 17.62 | 1.53× |
+| Heavy drone cross | 6.89 | 4.80 / 4.72 | 1.46× |
+| Barn self | 122.06 | 77.78 / 76.13 | **1.60×** |
+| Barn cross | 14.86 | 10.20 / 10.01 | 1.48× |
+
+The 64 × 32, four-warp, one-stage tile with fp32 sums had the largest speedup relative to its control on every shape. Its full-output relative L2 error against fp16 SDPA was 0.897–0.912%. Both modes multiply fp16 P and V. The gfx1201 default accumulates those products in fp32. The default applies to eligible Hi3D calls across sampling passes. The separate measurements above cover pass 3.
+
+All 30 distinct runtime `.amdgcn` files contained `v_wmma_i32_16x16x16_iu8`. The selected kernel used 166 VGPRs with zero VGPR spills, SGPR spills or scratch bytes. The original RTX tile (128 × 64, four warps, three stages, fp16 PV sums) used 256 VGPRs, spilled 1,437 VGPRs and 94 SGPRs, and took 286.09 ms on barn self-attention. The provisional spill-free tile (64 × 64, eight warps, one stage) also lost to its SDPA controls. The relative timings determined the selection.
+
+The GPU suites ran on RX 9070 XT, torch `2.11.0+rocm7.13.0a20260425`, HIP `7.13.26162`, Triton `3.6.0`. The raw samples, errors and ISA paths are in `projects/gpu-jobs/hi3d-attention/{sdpa,int8}/results.jsonl`. The initial CPU cross-compile is recorded in `offline.jsonl` beside those directories. Both quantizers emitted `v_rndne_f32_e32`. A newer torch/AOTriton side environment was deferred to keep this GPU batch to launcher and parity validation.
+
+## Implementation and checks
+
+| Location | Behavior |
 |---|---|
-| `code/pixal3d/pixal3d/staged/hi3d.py:386` | Separate HIP opt-in through `PIXAL3D_HI3D_INT8_ATTN=on`. CUDA continues to consult `sage.from_env()`. |
-| `code/pixal3d/pixal3d/staged/hi3d.py:454` | `PIXAL3D_HI3D_ATTN_TRACE=1` logs the first cross-attention input shape and sampling wall time for each pass. Timing ends after the CPU latent copies. |
-| `code/hi3d/sparc3d/nn/sparse/attention/int8_attention.py:39` | Initial opt-in HIP tile of 64 queries × 64 keys, 8 warps, 1 stage. It preserves the original 64-key PV reduction. Runtime tuning is pending. |
-| `int8_attention.py:58`, `:214` | Quantization uses HIP `nearbyint` and CUDA `rint`. Installation checks the HIP architecture and runs the existing masked self/cross numeric check before activating both hooks. |
-| `rocm-tests/tools/attn_hi3d_bench.py:100` | Warm, interleaved medians on captured pass-3 shapes. Records individual samples, dispatch backend, output strides, full-output errors and exact runtime assembly path per int8 tile and PV mode. |
-| `rocm-tests/tools/attn_hi3d_compile.py:12` | CPU cross-compilation to an explicit gfx1201 target for both quantizers and all 30 attention combinations. |
-| `rocm-tests/tools/attn_hi3d_job.sh` | Runs fresh launcher controls, both benchmark suites, subsequent after-runs and memory-capped mesh comparisons. Outputs go in `projects/gpu-jobs/hi3d-attention/`. |
+| `code/hi3d/sparc3d/nn/sparse/attention/backend.py:39` | A single span covering Q and K returns the SDPA result directly. Variable-length batches still assemble each independent span. |
+| `code/hi3d/sparc3d/nn/sparse/attention/int8_attention.py:40` | HIP uses the measured tile, fp32 accumulation and ties-to-even `nearbyint`. CUDA uses its existing RTX tile, fp16 block sums and `rint`. |
+| `int8_attention.py:217` | Installation checks the HIP architecture and numeric result before enabling the hooks. Unsupported hardware, a failed self-check or a recoverable kernel failure use the fallback. |
+| `code/pixal3d/pixal3d/staged/hi3d.py:386` | Unset or `auto` enables checked int8 attention on gfx1201. `PIXAL3D_HI3D_INT8_ATTN=off` selects the ROCm SDPA fallback independently of Pixal3D Sage. The CUDA launcher follows its existing Sage setting. |
+| `code/pixal3d/pixal3d/staged/hi3d.py:455` | `PIXAL3D_HI3D_ATTN_TRACE=1` records downsampled shapes and sampling times per pass. |
+| `rocm-tests/tools/attn_hi3d_bench.py:77` | Preserves the original copy path for future SDPA and int8 timing controls. The direct-return row now calls production `sdpa_spans()`. |
+| `rocm-tests/tools/attn_hi3d_job.sh` | After runs clear the override and verify installation of both HIP hooks, completion of P3, mesh output and absence of a kernel fallback warning. |
 
-CPU checks exercised packed self-attention (137 rows) and packed cross-attention (137 queries, 47 keys). Direct return, contiguous input and zero padding to 128 with the original scale all gave **zero differing fp16 elements** against the checked-in SDPA span function on these tensors. Five mocked gate cases verified independent HIP and CUDA switches. The pass trace fired once, removed its hook and generated a shape record accepted by the benchmark. The timing loop, JSON records and assembly recorder also passed CPU fixture checks. The fixture and log are in `projects/gpu-jobs/hi3d-attention/cpu_checks.{py,log}`.
+CPU checks covered full-span and ragged self/cross outputs and gradients, empty spans, the decoder's explicit scale, and removal of the output allocation. Mocked-device checks covered the unset and explicit gate values, independent CUDA Sage behavior, production fp32 PV selection on both hooks, unsupported HIP architecture and fallback on kernel failure. The fixtures and log are in `projects/gpu-jobs/hi3d-attention/cpu_checks.py` and `cpu-defaults.log`.
 
-## Cross-compiled assembly
+The manager committed the first checkpoint as Hi3D `c061713`, Pixal3D `42a8f2c` and main `0b1255e`. The selected defaults and this report update are in the shared checkout for the manager to commit.
 
-All **30** attention binaries contain `v_wmma_i32_16x16x16_iu8`. Both quantization binaries contain `v_rndne_f32_e32`. The table shows LLVM metadata with runtime integer strides and aligned pointers, in fp16-PV / fp32-PV order.
+## End-to-end validation pending
 
-| Q × K, warps, stages | VGPRs | VGPR spills | Scratch bytes per work item |
-|---|---:|---:|---:|
-| 128 × 64, 4, 3 (RTX control) | 256 / 256 | 1,576 / 1,615 | 1,444 / 1,760 |
-| 32 × 32, 4, 1 | 147 / 147 | 0 / 0 | 0 / 0 |
-| 64 × 32, 4, 1 | 189 / 189 | 0 / 0 | 0 / 0 |
-| 64 × 64, 8, 1 (HIP opt-in) | 190 / 190 | 0 / 0 | 0 / 0 |
-
-Reproduce from the repository root with the following CPU command. Full per-mode records and the corresponding `.amdgcn` files are under `projects/gpu-jobs/hi3d-attention/`. Runtime specialization of sequence lengths and strides can change the register counts and code.
+Run each command separately on the host. The two launcher jobs use the same seed, resolution and images as the controls. The parity job runs `parity_compare.py` under an 8 GiB memory cap with swap disabled and compares both after meshes to their fresh and archived AMD controls.
 
 ```bash
-TRITON_CACHE_DIR="$PWD/projects/gpu-jobs/hi3d-attention/offline-cache" code/venvs/pixal3d/bin/python -B rocm-tests/tools/attn_hi3d_compile.py > projects/gpu-jobs/hi3d-attention/offline.jsonl
+flock /home/ryan/spellcast3d-rocm/.gpu.lock systemd-run --user --scope -q -p MemoryMax=26G -p MemorySwapMax=0 /home/ryan/spellcast3d-rocm/rocm-tests/tools/attn_hi3d_job.sh drone-after
+flock /home/ryan/spellcast3d-rocm/.gpu.lock systemd-run --user --scope -q -p MemoryMax=26G -p MemorySwapMax=0 /home/ryan/spellcast3d-rocm/rocm-tests/tools/attn_hi3d_job.sh barn-after
+flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/rocm-tests/tools/attn_hi3d_job.sh parity
 ```
 
-## GPU measurements pending
+The wrapper prints a fresh attempt directory and links successful jobs under `projects/gpu-jobs/hi3d-attention/{drone-after,barn-after,parity}/`. Compare per-pass sampling times and query counts, whole-item seconds, welded component counts, mean/p95 symmetric surface distance, and the two-angle renders before accepting the end-to-end result.
 
-Run these commands in order on the GPU host. Each releases the shared lock before the next job. The wrapper prints its attempt directory before redirecting output. A successful run also updates a stable link named after the job.
-
-```bash
-flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/rocm-tests/tools/attn_hi3d_job.sh drone-before
-flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/rocm-tests/tools/attn_hi3d_job.sh barn-before
-flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/rocm-tests/tools/attn_hi3d_job.sh sdpa
-flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/rocm-tests/tools/attn_hi3d_job.sh int8
-```
-
-- **Launcher controls.** The wrapper uses `code/venvs/hub/bin/python rocm-tests/tools/run_pixal3d_batch.py <image> <fresh-name> hi3d 1536 <free-port>`. The jobs capture `launcher.log`, `batch.log`, `mesh/mesh.glb` and source fingerprints. Allow roughly 4 and 11 minutes, excluding the lock queue.
-- **SDPA.** Each shape gets the current span-copy path and a direct return under both default and forced flash. The contiguous-input row includes packing. A second row times prepacked tensors. Padding includes all three input copies, the 96-channel scale, the output slice and the transformer's head flatten. All timings include that flatten so a downstream layout copy counts. Results go to `sdpa/results.jsonl`.
-- **Int8.** Fifteen tiles, both PV modes, two real self and two real cross shapes. Each tile must pass the production self-check (finite answers within 3% relative L2 against fp32). The real-shape rows also measure error against current fp16 SDPA. Complete-call time includes the K mean and both quantizers. Each tile has an interleaved SDPA control. Results go to `int8/results.jsonl`.
-- **Decision and validation.** Review warm timings and errors before selecting any fast path. Then run the wrapper's `drone-after`, `barn-after` and `parity` jobs with the same outer lock. The parity job calls `parity_compare.py` under `systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0`, against both the archived and fresh AMD controls. Inspect the welded piece counts, mean/p95 surface distances and two-angle renders before accepting a default. The local systemd user bus was unavailable for standalone baseline mesh inspection.
-- **Optional stack trial.** Deferred pending the results on the installed stack.
-
-The sandbox mounts the parent Git directory and both submodule Git directories read-only. Task files are in the checkout. Git could not create its index locks to commit them.
-
-Separate source finding for the Pixal3D owner: the CUDA branch of `code/pixal3d/pixal3d/modules/int8mm.py:422` currently calls its own `rint(x)` recursively. Hi3D's CUDA quantizer calls `libdevice.rint(x)` directly. The Pixal3D file is outside this task's ownership.
+Separate source finding for the Pixal3D owner: the CUDA branch of `code/pixal3d/pixal3d/modules/int8mm.py:422` calls its own `rint(x)` recursively. The Pixal3D file is outside this task's ownership.

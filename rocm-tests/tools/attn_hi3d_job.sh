@@ -30,7 +30,11 @@ case $job in
         if [[ $prop == drone ]]; then image="$assets/heavy-hi3d-int8/reference.png"
         else image="$root/rocm-tests/refs/barn.png"; fi
         export PIXAL3D_HI3D_ATTN_TRACE=1
-        if [[ $job == *-before ]]; then export PIXAL3D_HI3D_INT8_ATTN=off; fi
+        if [[ $job == *-before ]]; then
+            export PIXAL3D_HI3D_INT8_ATTN=off
+        else
+            unset PIXAL3D_HI3D_INT8_ATTN
+        fi
         echo "PIXAL3D_HI3D_INT8_ATTN=${PIXAL3D_HI3D_INT8_ATTN-<default>}"
         # The launcher accepts an output inside projects and requires its own three-level temporary work path.
         name="attn-${run##*/}"
@@ -58,6 +62,10 @@ if item["state"] != "done" or not run.joinpath("mesh/mesh.glb").stat().st_size:
 PY
         grep -E '^\[HI3D\] (attention pass|sampling pass|pass [123]:)' "$run/launcher.log"
         grep -E '^\[HI3D\] sampling pass 3: ' "$run/launcher.log" > /dev/null
+        if [[ $job == *-after ]]; then
+            grep -E '^\[HI3D\] .*self- and cross-attention run int8 .*PIXAL3D_HI3D_INT8_ATTN' "$run/launcher.log"
+            if grep -F 'the int8 attention failed and is off' "$run/launcher.log"; then exit 1; fi
+        fi
         ;;
     sdpa|int8)
         "$py" -u "$tools/attn_hi3d_bench.py" --suite "$job" --drone-log "$jobs/drone-before/launcher.log" \

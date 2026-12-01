@@ -74,6 +74,17 @@ def current(qkv):
     return sdpa_spans(q, k, v, [0, len(q)], [0, len(k)])
 
 
+def copy_baseline(qkv):
+    """The original single-span SDPA implementation, kept as a stable control after optimizing sdpa_spans."""
+    q, k, v = qkv
+    qs, ks = slice(0, len(q)), slice(0, len(k))
+    out = torch.empty_like(q)
+    out[qs] = F.scaled_dot_product_attention(
+        q[qs].transpose(0, 1)[None], k[ks].transpose(0, 1)[None], v[ks].transpose(0, 1)[None]
+    )[0].transpose(0, 1)
+    return out
+
+
 def errors(out, ref):
     # Bound temporary fp32 storage even for the barn. Ratios use all elements.
     sums = ref.new_zeros(3, dtype=torch.float64)
@@ -157,6 +168,8 @@ def sdpa_cases(qkv, data):
                 emit("unavailable", variant=name, error=str(exc), **data)
                 continue
             if layout == "current-copy":
+                call = partial(copy_baseline, qkv)
+            elif layout == "strided-direct":
                 call = partial(current, qkv)
             elif layout == "prepacked":
                 call = partial(direct, prepacked)
@@ -206,7 +219,7 @@ def sweep(shapes, reps, suite):
             torch.manual_seed(42)
             qkv = packed(n, keys, cross)
             safe_backend(views(qkv, "strided"))
-            ref = current(qkv)
+            ref = copy_baseline(qkv)
             if suite == "sdpa":
                 done = measure(sdpa_cases(qkv, data), ref, data, reps)
                 if "default/current-copy" not in done:
@@ -221,7 +234,7 @@ def sweep(shapes, reps, suite):
                         checked[tile] = ok
                         emit("self_check", tile=tile, passed=ok, why=why)
                     if checked[tile]:
-                        cases = {"sdpa-control": (partial(current, qkv), nullcontext)}
+                        cases = {"sdpa-control": (partial(copy_baseline, qkv), nullcontext)}
                         for mode in (True, False):
                             cases[f"int8/pv_{'fp16' if mode else 'fp32'}"] = (
                                 partial(int8_attention.attention, *qkv, pv_f16=mode), nullcontext)
