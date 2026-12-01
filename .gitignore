@@ -87,3 +87,4 @@ rocm-tests/*.glb
 rocm-tests/refs/gen-*.log
 rocm-tests/nvidia/**/mesh.glb
 rocm-tests/*.pyspy.txt
+.gpu.lock
