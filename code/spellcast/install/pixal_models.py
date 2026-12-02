@@ -1,4 +1,5 @@
 """The resolved upstream Pixal3D model set, pinned for the ROCm installer and optional multi-view download."""
+import functools
 import json
 import os
 from pathlib import Path
@@ -25,10 +26,11 @@ def _files(root, mv):
     return {root / rel: pin for rel, pin in PINS["files"].items()}
 
 
-def _signature(path, *, check_small=False):
+def _signature(path):
     stat = path.stat()
-    signature = [stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
-    if check_small and stat.st_size <= 65536:
+    # Linking a shared HF blob into another installation, chmod and chown all move ctime.
+    signature = [stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns]
+    if stat.st_size <= 65536:
         signature.append(models.sha256_file(path))
     return signature
 
@@ -43,21 +45,76 @@ def _receipt(root, mv):
 
 
 def _state(root, mv):
-    files = {str(path.relative_to(root)): [_signature(path, check_small=True), digest]
-             for path, (size, digest) in _files(root, mv).items() if path.stat().st_size == size}
+    files = {}
+    for path, (size, digest) in _files(root, mv).items():
+        sig = _signature(path)
+        if sig[2] != size:
+            raise models.ChecksumError(f"{path}: expected {size} bytes, found {sig[2]}")
+        files[str(path.relative_to(root))] = [sig, digest]
     if not mv:
         files[NAF] = [_tree_signature(root / NAF), PINS["naf"]["tree_sha256"]]
     return files
 
 
-def verified(root, mv=False):
-    """A cheap status check. A changed inode, byte count, timestamp, source tree or pin requires hashing again."""
+def _read_receipt(root, mv):
+    """Read the last verified signatures, including receipts with ctime in their fifth slot."""
     try:
-        for repo in ([PIXAL] if mv else PINS["hf"]):
-            ref = models.hf_repo_folder(root / "hub", repo) / "refs/main"
-            if ref.read_text().strip() != PINS["hf"][repo]:
+        entries = json.loads(_receipt(root, mv).read_text())
+        for name, (signature, _) in entries.items():
+            signatures = signature.values() if name == NAF else (signature,)
+            for sig in signatures:
+                if isinstance(sig, list) and len(sig) >= 5 and isinstance(sig[4], int):
+                    del sig[4]
+        return entries
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
+def _refs_current(root, mv):
+    for repo in ([PIXAL] if mv else PINS["hf"]):
+        ref = models.hf_repo_folder(root / "hub", repo) / "refs/main"
+        if ref.read_text().strip() != PINS["hf"][repo]:
+            return False
+    return True
+
+
+@functools.lru_cache(maxsize=64)
+def _weight_digest(path, signature):
+    # Cache the slow read between status polls. Its key includes ctime while the receipt
+    # is stale, so editing a damaged file can retry even when its mtime was restored.
+    return models.sha256_file(path)
+
+
+def verified(root, mv=False):
+    """Reconcile installed files locally. Only a stale or absent receipt needs further verification."""
+    try:
+        if not _refs_current(root, mv):
+            return False
+        previous = _read_receipt(root, mv)
+        current = _state(root, mv)
+        if previous == current:
+            return True
+        for rel, entry in current.items():
+            if previous.get(rel) == entry:
+                continue
+            sig, expected = entry
+            if rel == NAF:
+                digest = models.tree_digest(root / rel)
+            elif len(sig) > 4:
+                digest = sig[4]  # small files were hashed while collecting their signatures
+            else:
+                path = root / rel
+                digest = _weight_digest(path, (*sig, path.stat().st_ctime_ns))
+            if digest != expected:
                 return False
-        return json.loads(_receipt(root, mv).read_text()) == _state(root, mv)
+        # Provisioning may run concurrently. Recheck the files before publishing the snapshot.
+        if current != _state(root, mv) or not _refs_current(root, mv):
+            return False
+        try:
+            paths.write_text_atomic(_receipt(root, mv), json.dumps(current))
+        except OSError:
+            pass  # A read-only or full disk can still serve locally verified models.
+        return True
     except (OSError, ValueError):
         return False
 
@@ -98,8 +155,8 @@ def _ensure_locked(root, mv, log):
     # Take a stat signature before and after hashing. Never attest bytes replaced during verification.
     signatures = {}
     for path, pin in files.items():
-        before = _signature(path, check_small=True) if path.is_file() else None
-        if _matches(path, pin) and before == _signature(path, check_small=True):
+        before = _signature(path) if path.is_file() else None
+        if _matches(path, pin) and before == _signature(path):
             signatures[path] = before
     for folder in PINS["archives"] if not mv else ():
         if any(path not in signatures and path.parent == root / folder for path in files):
@@ -124,10 +181,10 @@ def _ensure_locked(root, mv, log):
                                  root / NAF_WEIGHTS, *files[root / NAF_WEIGHTS], log)
     state = _state(root, mv)
     for path, pin in files.items():
-        sig = _signature(path, check_small=True)
+        sig = _signature(path)
         if signatures.get(path) != sig and not _matches(path, pin):
             raise models.ChecksumError(f"{path}: expected SHA-256 {pin[1]}")
-        if sig != _signature(path, check_small=True) or state.get(str(path.relative_to(root))) != [sig, pin[1]]:
+        if sig != _signature(path) or state.get(str(path.relative_to(root))) != [sig, pin[1]]:
             raise OSError(f"{path} changed during verification; retry")
     if not mv and models.tree_digest(root / NAF) != PINS["naf"]["tree_sha256"]:
         raise models.ChecksumError("NAF source differs from its pinned tree")

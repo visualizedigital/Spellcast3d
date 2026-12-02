@@ -44,7 +44,7 @@ from typing import Any, NamedTuple
 import httpx
 
 from .. import gpu, paths
-from ..install import models
+from ..install import components, models, pixal_models, state
 from ..projects import (GEOMETRIES, VIEW_NAMES, VIEW_ORDER, ProjectError, effective_views, mesh_geometry, mesh_source,
                         tileable_prop)
 from .base import (PROP_CANCELLED, RESTING, WAITING, WORKING, BatchContext, BatchItem, LaunchSpec, StageError,
@@ -133,6 +133,14 @@ class Pixal3DAdapter(ToolAdapter):
 
     def supported(self) -> tuple[bool, str]:
         return gpu.pixal3d_supported(self._gpu)
+
+    def install_status(self) -> dict[str, Any]:
+        entry = super().install_status()
+        if entry.get("status") == state.INSTALLED and components.torch_build() is components.ROCM:
+            if not pixal_models.verified(components.PIXAL3D_MODELS):
+                return {"status": state.NOT_INSTALLED,
+                        "reason": "Pixal3D's model files failed verification. Restart Spellcast3D to repair them."}
+        return entry
 
     def check_settings(self, stage: str, settings: dict[str, Any]) -> None:
         """The geometry a job asks for must be one there is (a prop's own is repaired when its project is read)."""

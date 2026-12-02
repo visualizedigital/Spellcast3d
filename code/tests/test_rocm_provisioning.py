@@ -15,7 +15,9 @@ import pytest
 from test_retopo_install import _RangeHandler, server
 
 from spellcast import gpu, multiview, paths
-from spellcast.install import components, models, pixal_models, preflight, rocm_wheel, wheels
+from spellcast.adapters.pixal3d import Pixal3DAdapter
+from spellcast.install import components, models, pixal_models, preflight, rocm_wheel, state, wheels
+from spellcast.procman import ProcessManager, ToolError
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="Linux HIP installer")
 RX = gpu.GpuInfo(0, "RX 9070 XT", 12.0, 16384, None, "rocm", vendor="amd", arch="gfx1201")
@@ -167,6 +169,165 @@ def test_single_view_repair_checks_old_cache_and_offline_ref(tmp_path, monkeypat
         pixal_models.ensure(root)
     assert attempts[0]["force_download"] and attempts[0]["revision"] == rev
     assert installer.missing_files()
+
+
+@pytest.fixture
+def installed_blob(tmp_path, monkeypatch):
+    root = tmp_path / "pixal3d"
+    rev = "d" * 40
+    repo = models.hf_repo_folder(root / "hub", pixal_models.PIXAL)
+    snap = repo / "snapshots" / rev
+    snap.mkdir(parents=True)
+    blobs = repo / "blobs"
+    blobs.mkdir()
+    data = b"a" * 131072  # both snapshot entries point at the same blob above the small-file cutoff
+    blob = blobs / "weights"
+    blob.write_bytes(data)
+    pin = [len(data), hashlib.sha256(data).hexdigest()]
+    for name in ("single.bin", "multi.bin"):
+        (snap / name).symlink_to(blob)
+    other = root / pixal_models.NAF_WEIGHTS
+    other.parent.mkdir(parents=True)
+    other.write_bytes(b"b" * len(data))
+    naf = root / pixal_models.NAF
+    naf.mkdir()
+    (naf / "hubconf.py").write_text("pass")
+    pins = {"hf": {pixal_models.PIXAL: rev}, "archives": {}, "multi_view": {"multi.bin": pin},
+            "files": {str((snap / "single.bin").relative_to(root)): pin,
+                      pixal_models.NAF_WEIGHTS: [len(data), models.sha256_file(other)]},
+            "naf": {"tree_sha256": models.tree_digest(naf)}}
+    monkeypatch.setattr(pixal_models, "PINS", pins)
+    monkeypatch.setattr(components, "PIXAL3D_MODELS", root)
+    monkeypatch.setattr(components, "torch_build", lambda: components.ROCM)
+    monkeypatch.setattr(paths, "venv_python", lambda _: Path(sys.executable))
+    monkeypatch.setattr(state, "load", lambda: {paths.PIXAL3D: {"status": state.INSTALLED}})
+    for mv in (False, True):
+        pixal_models.ensure(root, mv=mv)
+    hashed = []
+    sha256 = models.sha256_file
+
+    def measured(path):
+        if path.stat().st_size == len(data):
+            hashed.append(path.name)
+        return sha256(path)
+
+    monkeypatch.setattr(models, "sha256_file", measured)
+    return root, blob, hashed
+
+
+def test_hub_remains_installed_after_hard_links_and_chmod(installed_blob, tmp_path):
+    root, blob, hashed = installed_blob
+    receipt = pixal_models._receipt(root, False)
+    original = receipt.stat()
+    adapter = Pixal3DAdapter()
+    link = tmp_path / "other-install.bin"
+    os.link(blob, link)
+    assert adapter.install_status()["status"] == state.INSTALLED
+    link.unlink()
+    assert adapter.install_status()["status"] == state.INSTALLED
+    blob.chmod(0o400)
+    assert adapter.install_status()["status"] == state.INSTALLED
+    assert multiview.available(tmp_path)
+    assert hashed == []
+    assert receipt.stat().st_ino == original.st_ino
+
+
+@pytest.mark.parametrize("change", ["touch", "replace_identical", "replace_different", "modify"])
+def test_hub_rehashes_only_changed_weights_and_recovers(installed_blob, tmp_path, change):
+    root, blob, hashed = installed_blob
+    before = blob.stat()
+    original = blob.read_bytes()
+    if change.startswith("replace"):
+        replacement = tmp_path / "replacement"
+        replacement.write_bytes(original if change == "replace_identical" else b"x" * len(original))
+        os.utime(replacement, ns=(before.st_atime_ns, before.st_mtime_ns))
+        replacement.replace(blob)  # same size and mtime, different inode
+    else:
+        if change == "modify":
+            blob.write_bytes(b"x" * len(original))
+        os.utime(blob, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000_000))
+    valid = change in ("touch", "replace_identical")
+    adapter = Pixal3DAdapter()
+    hub = ProcessManager({paths.PIXAL3D: adapter}, settings=None, client=None)
+    for _ in range(2):
+        assert hub.status(paths.PIXAL3D)["installed"] == valid
+        if valid:
+            assert hub.check_available(paths.PIXAL3D).adapter is adapter
+        else:
+            with pytest.raises(ToolError, match="model files failed verification"):
+                hub.check_available(paths.PIXAL3D)
+        assert multiview.available(tmp_path) == valid
+    assert hashed == ["single.bin", "multi.bin"]
+    if valid:
+        # A fresh process can use the refreshed receipts.
+        pixal_models._weight_digest.cache_clear()
+    else:
+        replacement = tmp_path / "restored"
+        replacement.write_bytes(original)
+        replacement.replace(blob)
+    assert hub.check_available(paths.PIXAL3D).adapter is adapter and multiview.available(tmp_path)
+    assert len(hashed) == (2 if valid else 4)
+
+
+def test_legacy_and_missing_receipts_recover_offline(installed_blob, tmp_path):
+    root, _, hashed = installed_blob
+    receipt = pixal_models._receipt(root, False)
+    legacy = json.loads(receipt.read_text())
+    for name, (signature, _) in legacy.items():
+        if name == pixal_models.NAF:
+            for rel, sig in signature.items():
+                signature[rel] = sig[:4] + [123]  # old source tree had just stats
+        else:
+            signature.insert(4, 123)  # obsolete ctime, e.g. before a scratch link was removed
+    receipt.write_text(json.dumps(legacy))
+    adapter = Pixal3DAdapter()
+    assert adapter.install_status()["status"] == state.INSTALLED
+    assert hashed == []
+    for broken in (None, "{"):
+        if broken is None:
+            receipt.unlink()
+        else:
+            receipt.write_text(broken)
+        pixal_models._weight_digest.cache_clear()
+        hashed.clear()
+        assert adapter.install_status()["status"] == state.INSTALLED
+        assert set(hashed) == {"single.bin", "naf_release.pth"}
+        assert json.loads(receipt.read_text()) != legacy
+
+
+def test_model_receipt_cannot_substitute_for_a_tool_install(installed_blob, tmp_path, monkeypatch):
+    adapter = Pixal3DAdapter()
+    monkeypatch.setattr(paths, "venv_python", lambda _: tmp_path / "missing-python")
+    assert adapter.install_status()["status"] == state.NOT_INSTALLED
+    monkeypatch.setattr(state, "load", lambda: {})
+    monkeypatch.setattr(paths, "venv_python", lambda _: Path(sys.executable))
+    assert adapter.install_status()["status"] == state.NOT_INSTALLED
+    monkeypatch.setattr(state, "load", lambda: {paths.PIXAL3D: {"status": state.INSTALLED}})
+    monkeypatch.setattr(components, "torch_build", lambda: components.CU128)
+    monkeypatch.setattr(pixal_models, "verified", lambda *a, **kw: pytest.fail("CUDA used the ROCm receipt"))
+    assert adapter.install_status()["status"] == state.INSTALLED
+
+
+def test_concurrent_blob_replacement_cannot_be_attested(installed_blob, tmp_path, monkeypatch):
+    root, blob, _ = installed_blob
+    receipt = pixal_models._receipt(root, False)
+    before = receipt.read_bytes()
+    stamp = blob.stat()
+    os.utime(blob, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 1_000_000_000))
+    replacement = tmp_path / "changed.bin"
+    replacement.write_bytes(b"x" * stamp.st_size)
+    sha256 = models.sha256_file
+
+    def replace_after_hash(path):
+        digest = sha256(path)
+        if path.name == "single.bin" and replacement.exists():
+            replacement.replace(blob)
+        return digest
+
+    monkeypatch.setattr(models, "sha256_file", replace_after_hash)
+    assert not pixal_models.verified(root)
+    assert receipt.read_bytes() == before
+    assert not pixal_models.verified(root)
 
 
 @pytest.mark.parametrize("enabled,check,calls,expected", [(True, True, 0, False), (True, False, 2, False),
