@@ -18,10 +18,46 @@ The source was `projects/rocm-test/bunker-1536/mesh/mesh.glb`. Each tool receive
 | [![Bunker with a closed front door and narrow side openings](retopo/source.png)](retopo/source.png) | [![Mostly quads with a simplified roof and recessed door](retopo/imesh-hub.png)](retopo/imesh-hub.png) | [![Triangulated bunker with a large gap in the front wall](retopo/lato2-hub.png)](retopo/lato2-hub.png) | [![Triangulated bunker retaining the front door, hinges and side openings](retopo/triflow-hub.png)](retopo/triflow-hub.png) |
 
 - **Instant Meshes** retained the roof silhouette, door recess and horizontal side openings. The roof and door hardware were simplified. Of 1,117 final polygons, 838 were quads (75.0%). The direct solve produced 1,003 vertices, 285 triangles and 843 quads. The CPU solver ran with four threads and its default nondeterministic setting.
-- **LATO.2** left a visible gap through the front door and adjacent wall in both renders. Both calls returned 1,542 vertices and 3,130 triangles. The launcher estimated 22.81% of its prepared high-poly surface lay more than one vertex spacing from the output. Its normal 5% threshold triggered the warning on the hub variant. The model conditions on the requested density, placed 1,535 vertices, and the topology pass closed 43 small holes. The CUDA launcher's own reference records comparable losses on some props, including a sword blade at 40–48%. This run establishes the defect for this prop and seed. Its cause cannot be assigned to a backend without a matching CUDA run. See `code/spellcast/launchers/lato2_faces.py:230` and `lato2_server.py:475` in the same directory.
+- **LATO.2** left a visible gap through the front door and adjacent wall in both renders. Both calls returned 1,542 vertices and 3,130 triangles. The launcher estimated 22.81% of its prepared high-poly surface lay more than one vertex spacing from the output. Its normal 5% threshold triggered the warning on the hub variant. The model conditions on the requested density, placed 1,535 vertices, and the topology pass closed 43 small holes. The CUDA launcher's own reference records comparable losses on some props, including a sword blade at 40–48%. The paired experiment below tests whether this defect depends on the sparse backend, precision, attention, preparation or seed. See `code/spellcast/launchers/lato2_faces.py:230` and `lato2_server.py:475` in the same directory.
 - **TriFlow** retained the clearest door outline, hinge detail and side openings in this camera view. The direct OBJ had 4,841 vertices and 6,118 triangles. The separate hub inference produced 4,844 vertices and 6,120 triangles before UV unwrap. The final OBJ had 4,842 and 6,118 respectively. The variant's over-budget warning refers to the raw solve. With a 2,000-face target, QEM threshold 12 and quad-ratio conditioning of 0.95, Spellcast's CUDA path also writes triangles and allows the simplifier to exceed the target. The launcher's measured frame error was 0.07% on each call. See `code/spellcast/adapters/triflow.py:1` and `code/spellcast/launchers/triflow_server.py:425`.
 
 The source and all six output renders were inspected at the same camera and scale. These are geometry renders. The low-poly wire overlay shows polygon edges. The two learned-tool warnings are stored in the variant stats shown by the retopology UI, even though the job-level error and warning dictionaries were empty.
+
+---
+
+## ▌ Bunker door attribution
+
+The original BF16 seed-42 request lost **22.81%** of the prepared bunker by the launcher's surface metric. In the archived 800 × 800 view, all 3,337 source pixels in the selected part of the door are foreground. The LATO.2 hub output exposes background at 3,331 of them (99.82%). The paired host results are pending.
+
+| Prop and seed | Precision | Requests | Comparison |
+|---|---|---:|---|
+| Bunker 42 | BF16 default | 5 | Production, independent convolution, independent repeat, preparation off, independent convolution with explicit attention |
+| Bunker 42 | FP32 | 3 | Fresh FP32 models with production convolution, independent convolution, independent convolution with explicit attention |
+| Bunker 0 | BF16 | 2 | Production and independent convolution |
+| Barn 42 | BF16 | 2 | Production and independent convolution |
+
+All 12 requests use the hub handler's inference method with the pinned models and a target of 1,000 vertices. The bunker input is the exact hub-imported GLB from the original request (SHA-256 `5c5739b051f72b5176e53538176b393adae0caf0d76a81df5694fb993a00b3c3`). The script records the hash of the second prop. Each ordinary native/reference pair uses identical prepared geometry, vertex-decoder latent and RNG state. Both preceding flow passes still run, and the records retain the hashes before replay. The independent repeat starts from the GLB and reseeds normally. The explicit-attention arms regenerate their own latents. [Experiment driver](../tools/lato2_door.py)
+
+The reference builds its coordinate lookup on CPU, gathers dense zero-padded convolution patches at every active site, and computes their dot products in FP64. It preserves the CUDA launcher's input and output rounding. This bounds memory at the real mesh resolution. On CPU, the reference matched literal zero-filled `torch.nn.functional.conv3d` with **0.0 worst relative L2** on all 18 checkpoint layers across BF16, FP16 and FP32. Explicit FP32 attention also passed comparisons against CPU SDPA for unmasked, masked and ragged sequences. Both FP32 host controls disable TF32. [Independent reference](../tools/lato2_oracle.py)
+
+A CPU fixture exercised all 12 cases and nine pair comparisons, including deliberately different decoder inputs and RNG states. Replay restored both in each native/reference pair. Rendering, door probes and the image comparison passed on the synthetic geometry. The logs are `projects/gpu-jobs/retopo/door-oracle-cpu.log` and `door-replay-cpu.log` in the same directory.
+
+The host records the following measurements.
+
+- The launcher's uncovered percentage uses the prepared mesh and output vertex spacing. A second calculation samples the original input with fixed seeds and a common distance threshold of `sqrt(source_area / 1000)` across variants.
+- The fixed door rectangle covers `x=[420,467), y=[480,551)`. The analysis counts source pixels that became background and casts orthographic rays onto the original front surface. The distances from those hits to active voxel centres, generated vertices and triangle surfaces locate the first stage at which the door disappears. The raw faces are saved before island removal and final hole closure.
+- The two seed-42 native runs with layer measurements (BF16 and FP32) compare each production sparse call directly with its FP64 reference on **the same real input activations**. Per-layer hashes, worst site/channel and errors are saved in `case.json`. End-to-end hashes also cover conditioning, input noise, latent, vertex coordinates/offsets, edge predictions, raw faces and final OBJ.
+- The comparison sheet shows source, prepared mesh, raw faces and final geometry through one camera per prop. The 518-pixel DINO conditioning views are saved separately. The baseline GPU conditioning image is compared with the same renderer on CPU.
+
+If the native repeat reproduces the door loss and only changing convolution restores it, investigate the first divergent layer and its shadow error. A change between the ordinary and explicit attention arms at fixed precision implicates that path. A door already missing after preparation or present in raw faces but missing after cleanup localizes the fault outside the neural layers. If the input door survives preparation and voxelization yet disappears at the same stage in both independent precision/attention controls, the loss is reproducible in Spellcast's LATO.2 pipeline without the ported convolution or optimized attention. This experiment cannot establish the exact mesh a particular NVIDIA GPU would generate.
+
+Request the following batch under the shared lock. The host scope caps runtime at 20 minutes and RAM at 24 GiB. CPU mesh analysis runs in its own 8 GiB scope. Both scopes disable swap. [Host script](../tools/lato2_door.sh)
+
+```bash
+flock /home/ryan/spellcast3d-rocm/.gpu.lock systemd-run --user --scope -q -p MemoryMax=24G -p MemorySwapMax=0 -p RuntimeMaxSec=20min /bin/bash /home/ryan/spellcast3d-rocm/rocm-tests/tools/lato2_door.sh > /home/ryan/spellcast3d-rocm/projects/gpu-jobs/retopo/door-host.log 2>&1
+```
+
+`projects/gpu-jobs/retopo/door-latest.txt` records the attempt directory. Its `comparison.json` contains paired stage checks and coverage. Its `comparison.png` and per-case full-size PNGs show where the geometry changed. The recorded warm default request took 24.10 seconds. Allow roughly 8–15 minutes for the matrix, with FP32 and explicit-attention timings still unmeasured on this card.
 
 ---
 
