@@ -97,7 +97,9 @@ Done 2026-12-01 by Codex workers D and E (reports `rocm-tests/reports/qwen-image
       CPU baker, as on CUDA)
 - [ ] Whole-hub Omni-Texture wall time with the FAST fix (the 549 s run predates it); an empty-venv Forge install;
       two upstream CPU bake-suite edge-texel tolerance failures
-- [ ] `code/tests/test_qwen_bench.py`: 12 tests fail (engine path) - being fixed (worker D)
+- [x] `code/tests/test_qwen_bench.py`: fixtures now cover the CUDA and HIP engine layouts (40/40 pass; 9 had failed
+      on Linux before the port). Broader Linux run: 490 passed, 7 pre-existing failures unrelated to the port
+- [ ] Several upstream test files import `msvcrt` (Windows-only), so `pytest tests/` can't collect on Linux
 - [ ] Optional larger image models (full Qwen, FLUX.3) untested
 
 ### Phase 3b — spconv swapped for flex_gemm (decided 2026-11-30)
