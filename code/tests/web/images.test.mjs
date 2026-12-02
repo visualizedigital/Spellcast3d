@@ -118,7 +118,7 @@ function status(image, { problems = [], states = {}, license = undefined, staged
   }]));
   if (image === 'qwen' && license !== undefined) tools.qwen.license = license;
   return {
-    tools,
+    tools, qwen_fast_matmul: image === 'qwen',
     ...(staged ? { stage_tools: { images: image ? [image] : [], mesh: ['pixal3d'], retopo: ['imesh', 'lato2', 'triflow'], projection: ['imesh'] } } : {}),
     config: { image_backend: image, quality: image === 'qwen' ? 'Q4_K_M' : null, problems, changed },
     install: { running: false, components: {} },
@@ -721,6 +721,26 @@ test('Faster image generation sits in the panel while Qwen-Image is the image ge
       IMAGES.unmount();
     }
   } finally {
+    store.settings = undefined;
+  }
+});
+
+test('HIP hides Faster image generation when the status changes on an open Images panel', () => {
+  const st = status('qwen');
+  reset(st);
+  store.settings = { qwen: { int8_matmul: true } };
+  store.project.props = [{ id: 'p_1', name: 'Barrel', images: { settings: {} } }];
+  const host = new FakeEl('div');
+  const ctx = { selectedId: 'p_1', select() {}, goto() {} };
+  IMAGES.mount(host, ctx);
+  const visible = () => host.showing((e) => e.classList.contains('switch') && e.textContent.includes('Faster image generation'));
+  try {
+    assert.equal(visible().length, 1);
+    store.status = { ...st, gpu: { vendor: 'amd' }, qwen_fast_matmul: false };
+    IMAGES.update(ctx);
+    assert.equal(visible().length, 0);
+  } finally {
+    IMAGES.unmount();
     store.settings = undefined;
   }
 });

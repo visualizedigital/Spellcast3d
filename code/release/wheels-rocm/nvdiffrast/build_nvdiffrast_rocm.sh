@@ -64,11 +64,7 @@ fi
 
 # what was built: the licence, and the GPU code objects in the extension
 rm -rf "$WORK/check" && "$PYTHON" -m zipfile -e "$WORK/wheel/$WHEEL" "$WORK/check"
-find "$WORK/check" -path '*.dist-info/*' -name LICENSE.txt | grep -q . || { echo "$WHEEL has no LICENSE.txt" >&2; exit 1; }
-find "$WORK/check" -name '*.so' | sort | while read -r so; do
-    archs=$(grep -ao 'amdgcn-amd-amdhsa--gfx[0-9a-z]*' "$so" | sed 's/.*--//' | sort -u | tr '\n' ' ')
-    [ -n "$archs" ] || { echo "${so#"$WORK/check/"} has no AMD GPU code object" >&2; exit 1; }
-    echo "${so#"$WORK/check/"}: $archs($(du -k "$so" | cut -f1) KB)"
-done
+"$PYTHON" "$HERE/check_notices.py" "$WORK/src" "$REV" --wheel "$WORK/wheel/$WHEEL"
+"$PYTHON" "$(dirname "$PATCH")/../../../spellcast/install/rocm_wheel.py" "$PYTORCH_ROCM_ARCH" "$WORK/wheel/$WHEEL"
 mv "$WORK/wheel/$WHEEL" "$OUT/"
 echo "$OUT/$WHEEL  sha256 $(sha256sum "$OUT/$WHEEL" | cut -d' ' -f1)  built in $SECONDS s"

@@ -1556,7 +1556,7 @@ function buildBench(prop) {
   // The controls only one image generator has (CONTROLS); the example's are in renderExample.
   const parts = {
     avoid: [avoid], model: [modelRow], tool: [toolRow], steps: [steps], qwenSteps: [qwenSteps], cfg: [cfg], sampler: [samplers],
-    transparent: [transparent], tileable: [tileBox], firstBlockCache: [firstBlockCache], fastImages: [fastImages],
+    transparent: [transparent], tileable: [tileBox], firstBlockCache: [firstBlockCache],
     qwenModel: [modelBox],
     resolution: [resolutionRow],
   };
@@ -1564,6 +1564,8 @@ function buildBench(prop) {
   /** Shows the controls of the image generator spellcast3d-config.ini picks (the hub says which). */
   function syncBackend() {
     const tool = imageTool();
+    fastImages.hidden = !fastImages.applies();
+    if (!fastImages.hidden) fastImages.sync();
     if (tool === backend) return;
     backend = tool;
     const shown = controlsOf(tool);

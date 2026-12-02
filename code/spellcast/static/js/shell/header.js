@@ -39,6 +39,14 @@ export function mountHeader(host) {
     gearDot.hidden = !notes.length;
     gear.title = notes.length ? ['Settings', ...notes].join('\n') : 'Settings';
   };
+  const source = h('a', { hidden: true, target: '_blank', rel: 'noopener',
+    title: 'Source code for this version, including its pinned submodules' }, 'Source code');
+  const syncSource = () => {
+    const url = store.status?.source_url;
+    source.hidden = !url;
+    if (url) source.href = url;
+  };
+  syncSource();
   const installSlot = h('div', { class: 'install-slot' });
   host.append(
     h('div', { class: 'brand' },
@@ -47,6 +55,7 @@ export function mountHeader(host) {
     menuWrap,
     h('span', { class: 'tagline', title: TAGLINE }, TAGLINE),   // the title: when it is cut short
     h('div', { class: 'spacer' }),
+    source,
     installSlot,
     gear);
   mountInstallCard(installSlot);
@@ -118,6 +127,7 @@ export function mountHeader(host) {
   on('status', () => {
     host.classList.toggle('offline', !store.connected);
     syncGear();
+    syncSource();
   });
   render();
 }

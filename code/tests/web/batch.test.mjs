@@ -176,7 +176,7 @@ function reset({ jobs = [], props = [prop(1), prop(2), prop(3), prop(4), prop(5)
   store.connected = true;
   store.jobs = jobs;
   store.jobErrors = {};
-  store.status = { tools: tools(states), install: { running: false, components: {} }, multiview: { available: true } };
+  store.status = { tools: tools(states), gpu: { vendor: 'nvidia' }, qwen_fast_matmul: true, install: { running: false, components: {} }, multiview: { available: true } };
   store.project = { id: 'Props', name: 'Props', props, ui: {} };
   store.bust = {};
   store.openStamp = 7;
@@ -927,6 +927,30 @@ test('while a stage\'s faster image generation is on, the progress of its pictur
     assert.deepEqual(said('images', 'qwen', omni), ['Drawing · step 3 of 8']);
     assert.equal(said('mesh', 'pixal3d', { ...images, ...omni, int8_matmul: true }).length, 1, 'the 3D generator has a switch of its own');
   } finally {
+    store.settings = undefined;
+  }
+});
+
+test('HIP MMQ hides both fast switches and ignores a pending change without restarting Qwen', async () => {
+  reset({ states: { qwen: 'ready' } });
+  store.status.gpu = { vendor: 'amd', compute_cap: 12 };
+  store.status.qwen_fast_matmul = false;
+  store.settings = { qwen: { int8_matmul: true, int8_matmul_omnitexture: true } };
+  const sent = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (...args) => { sent.push(args); throw new Error('unexpected request'); };
+  try {
+    for (const stage of ['images', 'omnitexture']) {
+      const sw = fasterSwitch(stage);
+      assert.equal(sw.applies(), false);
+      sw.input.checked = false;
+      sw.input.fire('change');
+    }
+    await Promise.resolve();
+    assert.deepEqual(sent, []);
+    assert.equal(document.body.children.some((d) => d.open), false);
+  } finally {
+    globalThis.fetch = original;
     store.settings = undefined;
   }
 });

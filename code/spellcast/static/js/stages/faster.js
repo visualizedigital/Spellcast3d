@@ -44,7 +44,7 @@ function imageSwitch(stage, { what, section, changes, hint, key }) {
     off: () => [twoLines(changes, `${what} come out exactly as the model draws them again, and take longer.`)],
     restarts: 'The image generator restarts now',
     busy: 'The image generator is drawing right now. Change this when it is done.',
-    applies: () => imageTool() === 'qwen',
+    applies: () => imageTool() === 'qwen' && store.status?.qwen_fast_matmul === true,
     isOn: (settings) => settings?.qwen?.[key] === true,
     patch: (on) => ({ qwen: { [key]: on } }),
   };
@@ -127,6 +127,7 @@ export function fasterSwitch(kind) {
 
 async function change(sw, input, wanted) {
   input.checked = !wanted;                      // as it is, until the artist agrees and the hub has it
+  if (sw.tool === 'qwen' && !sw.applies()) return;
   const state = toolStatus(sw.tool)?.state;
   if (state === 'busy') {
     toast(sw.busy);
@@ -138,7 +139,7 @@ async function change(sw, input, wanted) {
     message: [...(wanted ? sw.on() : sw.off()), ...(running ? [`${sw.restarts} (${TOOL_ETA[sw.tool]}).`] : [])],
     ok: wanted ? 'Turn on' : 'Turn off',
   });
-  if (!ok) return;
+  if (!ok || (sw.tool === 'qwen' && !sw.applies())) return;
   try {
     store.settings = await api('PATCH', '/api/settings', sw.patch(wanted));
   } catch (e) {

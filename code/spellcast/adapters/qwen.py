@@ -351,9 +351,13 @@ class QwenAdapter(ToolAdapter):
         stage = self._stage(wish)
         return self._wished(wish) in (None, _holding) and (stage is None or self._matmul_arg(settings, stage) == _matmul)
 
+    @property
+    def supports_fast_matmul(self) -> bool:
+        """Only the NVIDIA engine has distinct MMQ and W8A8 paths."""
+        return self._gpu is not None and self._gpu.vendor == "nvidia"
+
     def _matmul_arg(self, settings: Mapping[str, Any], stage: str) -> str:
-        # The fork's W8A8 kernels only run on NVIDIA.
-        return "mmq" if self._gpu and self._gpu.amd else matmul_arg(settings, stage)
+        return matmul_arg(settings, stage) if self.supports_fast_matmul else "mmq"
 
     def check_model(self, settings: Mapping[str, Any]) -> None:
         """StageError for a prop set to a model that cannot draw now: the full model or FLUX.3 while its files are

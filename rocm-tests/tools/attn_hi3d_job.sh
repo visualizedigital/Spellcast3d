@@ -38,7 +38,6 @@ case $job in
         echo "PIXAL3D_HI3D_INT8_ATTN=${PIXAL3D_HI3D_INT8_ATTN-<default>}"
         # The launcher accepts an output inside projects and requires its own three-level temporary work path.
         name="attn-${run##*/}"
-        ln -s -- "$run" "$assets/$name"
         port=$("$hub" - <<'PY'
 import socket
 with socket.socket() as s:
@@ -49,8 +48,8 @@ with socket.socket() as s:
     print(s.getsockname()[1])
 PY
 )
-        "$hub" "$tools/run_pixal3d_batch.py" "$image" "$name" hi3d 1536 "$port" >"$run/batch.log" 2>&1
-        # The stock batch driver can exit zero on a failed item. Verify this attempt's result.
+        "$hub" "$tools/run_pixal3d_batch.py" "$image" "$name" hi3d 1536 "$port" --attempt-dir "$run" >"$run/batch.log" 2>&1
+        # Record this attempt's result before running the attention checks.
         "$hub" - "$run" "$name" <<'PY'
 import json, sys
 from pathlib import Path
@@ -84,6 +83,7 @@ PY
         for control in earlier fresh; do
             mkdir "$run/against-$control"
             systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 \
+                env PYTHONPATH="$root/projects/gpu-jobs/fix-ui-evidence/cpu-deps${PYTHONPATH:+:$PYTHONPATH}" \
                 "$py" "$tools/parity_compare.py" "$run/after" "$run/$control" "$run/against-$control" drone barn
         done
         # Keep the stock metrics and relabel its two AMD rows for the reader.

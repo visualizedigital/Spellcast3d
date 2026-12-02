@@ -11,6 +11,7 @@ import json
 import logging
 import mimetypes
 import os
+import re
 import secrets
 import shutil
 import time
@@ -32,6 +33,7 @@ from . import __version__, config, dialogs, exports, gpu, model_downloads, multi
 from .adapters.base import StageError, ToolAdapter
 from .adapters.qwen import FLUX3_NEEDS_ENGINE
 from .install import sdcpp as engine_pin
+from .install.state import git_head
 from .installer_bg import IDLE, BackgroundInstall, tail_lines
 from .jobs import JobError, JobQueue
 from .procman import INSTALLING, NOT_INSTALLED, READY, UNSUPPORTED, ProcessManager, ToolError, ToolProcess
@@ -567,6 +569,10 @@ def create_app(adapters: dict[str, ToolAdapter] | None = None, *,
     files, repainter saves a painting into a bake (exports.py). Tests pass stand-ins. prompt_library: the prompt
     library's file (paths.PROMPT_LIBRARY).
     """
+    # Committed releases retain their Git metadata. An exported deployment can supply its exact revision.
+    revision = git_head(paths.ROOT) or os.environ.get("SPELLCAST_SOURCE_REVISION", "")
+    source_url = (f"https://github.com/visualizedigital/Spellcast3d/tree/{revision}"
+                  if re.fullmatch(r"[0-9a-f]{40}", revision) else None)
     library_file = prompt_library or paths.PROMPT_LIBRARY
     settings = settings or SettingsStore()
     # What spellcast3d-config.ini picked as the hub started, one snapshot for all: the image generator registered
@@ -726,7 +732,8 @@ def create_app(adapters: dict[str, ToolAdapter] | None = None, *,
         from .adapters import omnitexture_detail
 
         config_warnings = hub.config_watch.warnings() if hub.config_watch is not None else []
-        return {"version": __version__, "gpu": await hub.gpu_info(),
+        return {"version": __version__, "source_url": source_url, "gpu": await hub.gpu_info(),
+                "qwen_fast_matmul": getattr(qwen, "supports_fast_matmul", False),
                 "settings_warnings": hub.settings.warnings + config_warnings, "tools": hub.procman.all_status(),
                 "stage_tools": hub.stage_tools,
                 "config": {**hub.config, "changed": config_warnings[0] if config_warnings else None},

@@ -14,17 +14,16 @@ limited=(systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0)
 if [[ $phase == capture ]]; then
     run=$(mktemp -d "$job/$prop.XXXXXX")
     export PIXAL3D_FRAGMENT_DUMP="$run/launcher"
-    made="$root/projects/rocm-test/$prop-frag"
+    made="$run/prop"
     echo "Capture log: $run/batch.log"
     git rev-parse HEAD > "$run/head"
     git -C code/pixal3d rev-parse HEAD > "$run/pixal3d-head"
     code/venvs/hub/bin/python rocm-tests/tools/run_pixal3d_batch.py "rocm-tests/refs/$prop.png" \
-        "$prop-frag" pixal3d 1536 7951 > "$run/batch.log" 2>&1 || {
+        "$prop-frag" pixal3d 1536 7951 --attempt-dir "$made" > "$run/batch.log" 2>&1 || {
         if [[ -f $made/launcher.log ]]; then cp "$made/launcher.log" "$run/"; fi
         exit 1
     }
     cp "$made/launcher.log" "$run/"
-    # The batch driver can exit successfully on an item failure. An old GLB is insufficient evidence.
     grep -Eq 'Batch .* done: 1 of 1 props made' "$run/launcher.log"
     test -s "$made/mesh/mesh.glb"
     mkdir -p "$run/amd/$prop-1536/mesh"
@@ -82,7 +81,8 @@ if info.get("joined_error") or info["joined"] or info["removed"] != info["whole"
 PY
         inputs+=("${folders[0]}/03-inner-shell.npz" "${folders[0]}/07-pre-uv.npz")
     fi
-    "${limited[@]}" "$py" rocm-tests/tools/parity_compare.py "$run/amd" rocm-tests/nvidia \
+    "${limited[@]}" env PYTHONPATH="$root/projects/gpu-jobs/fix-ui-evidence/cpu-deps${PYTHONPATH:+:$PYTHONPATH}" \
+        "$py" rocm-tests/tools/parity_compare.py "$run/amd" rocm-tests/nvidia \
         "$trial/parity" "$prop-1536" > "$trial/parity.log" 2>&1
     export PYTHONPATH="$job/cpu-deps${PYTHONPATH:+:$PYTHONPATH}" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2
     "${limited[@]}" "$py" "$tool" stats "${inputs[@]}" --out "$trial/pieces.json" > "$trial/pieces.log" 2>&1
@@ -137,7 +137,8 @@ if [[ $phase == replay ]]; then
         fi
     done
     mkdir -p "$series/parity"
-    "${limited[@]}" "$py" rocm-tests/tools/parity_compare.py "$run/amd" rocm-tests/nvidia \
+    "${limited[@]}" env PYTHONPATH="$root/projects/gpu-jobs/fix-ui-evidence/cpu-deps${PYTHONPATH:+:$PYTHONPATH}" \
+        "$py" rocm-tests/tools/parity_compare.py "$run/amd" rocm-tests/nvidia \
         "$series/parity" "$prop-1536" > "$series/parity.log" 2>&1 || { echo "Parity failed" >&2; status=1; }
     printf '%s\n' "$series" > "$series/latest.tmp"
     mv "$series/latest.tmp" "$run/replays.path"
