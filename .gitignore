@@ -88,3 +88,4 @@ rocm-tests/refs/gen-*.log
 rocm-tests/nvidia/**/mesh.glb
 rocm-tests/*.pyspy.txt
 .gpu.lock
+rocm-tests/triflow-delivery/documentation.bundle
