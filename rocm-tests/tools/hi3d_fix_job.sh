@@ -28,8 +28,8 @@ case "$mode" in
         sha256sum "$run/bunker-p3.pt" >"$run/latent.sha256"
         ln -sfnT "$run" "$jobs/frozen"
         logs="$run/spellcast/code/logs"
-        rg --no-ignore -g '*.log' -F '[hi3d capture] flex_gemm returned' "$logs"
-        rg --no-ignore -g '*.log' '\[hi3d capture\] sdpa_(windows|spans) returned' "$logs"
+        grep -rhF --include='*.log' '[hi3d capture] flex_gemm returned' "$logs"
+        grep -rhE --include='*.log' '\[hi3d capture\] sdpa_(windows|spans) returned' "$logs"
         exit "$status"
         ;;
     replay)
@@ -49,10 +49,10 @@ case "$mode" in
         port=$("$hub" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
         "$hub" "$tools/run_pixal3d_batch.py" "$props/heavy-hi3d-int8/reference.png" \
             "$name" hi3d 1536 "$port" --attempt-dir "$run" >"$run/batch.log" 2>&1
-        rg -F '[SPARC3D] sparse convolutions: flex_gemm' "$run/launcher.log"
-        rg 'self- and cross-attention run int8' "$run/launcher.log"
-        rg '\[HI3D\] pass 3: .* points decoded' "$run/launcher.log"
-        if rg 'the int8 attention failed and is off|the fused kernels are off' "$run/launcher.log"; then exit 1; fi
+        grep -F '[SPARC3D] sparse convolutions: flex_gemm' "$run/launcher.log"
+        grep -E 'self- and cross-attention run int8' "$run/launcher.log"
+        grep -E '\[HI3D\] pass 3: .* points decoded' "$run/launcher.log"
+        if grep -E 'the int8 attention failed and is off|the fused kernels are off' "$run/launcher.log"; then exit 1; fi
         test -s "$run/mesh/mesh.glb"
         systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 \
             "$gpu" "$tools/frag_replay.py" stats "$run/mesh/mesh.glb" --out "$run/components.json"
