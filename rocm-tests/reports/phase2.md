@@ -68,7 +68,7 @@ The three Pixal3D runtime/helper files beyond the original `calibrate*` scope ar
 
 | CPU verification | Result | Evidence |
 |---|---|---|
-| Graphics-card, Linux and AMD installer suites | 56 passed | `revised-cpu-tests.log` |
+| Graphics-card, Linux and AMD installer suites | 56 passed in 1.55 s | `revised-cpu-tests.log` |
 | Replay of saved split-count keys | 61/61 resolved, all 61 matched the original run's selections | `warmup/offline-replay.log` |
 | Replay of FP16 tile keys | 67/67 resolved, 62 matched the original winner | Same log |
 | Replay of FP32 tile keys | 21/21 resolved, all 21 matched the original winner | Same log |
@@ -94,4 +94,4 @@ The first line of `warmup/host.log` names the attempt directory. It retains `cal
 
 The manager committed the original installer and hub work in `a1589a4` (parent) and `b218321` (Pixal3D). The installer selects the HIP recipe and wheels in `code/spellcast/install/{components,wheels,preflight}.py`. `code/pixal3d/install.py` verifies HIP dependencies, and `code/spellcast/install/models.py` reuses the existing cache symlinks with Linux case sensitivity. The Pixal3D adapter selects SDPA for the base engine. The hub reports unknown WSL memory usage and explains unsupported NVIDIA-only tools. The broader capability audit and attention benchmarks are tracked separately.
 
-The revised calibration, tests and this report await the manager's path-limited commits. The sandbox mounts the shared Git metadata read-only.
+The revised installer, regression tests and GPU findings are committed in parent `e2f13e0`. The Pixal3D calibration and runtime changes are committed in `c2b4122` on the submodule's `rocm` branch. The manager owns the superproject's submodule pointer update after host verification.
