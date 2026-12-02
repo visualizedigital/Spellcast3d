@@ -1,16 +1,18 @@
 # Spellcast3D on ROCm (AMD) — handoff doc
 
 Port of Spellcast3D to run on an **AMD RX 9070 XT (gfx1201) under WSL2**, for making assets for
-a game project. Spellcast3D is AGPL; the port is public on branch `rocm` of three forks (Forge, LATO.2, TriFlow and Instant Meshes have local `rocm`
-branches too; they need forks before they can be pushed):
+a game project. Spellcast3D is AGPL; the port is public on branch `rocm` of six forks (Instant Meshes needed no change and stays on upstream):
 
 | Repo | Fork | Based on |
 |---|---|---|
 | Spellcast3D | https://github.com/visualizedigital/Spellcast3d | IgorAherne/Spellcast3d `1fab2d3` |
 | Pixal3D (`code/pixal3d`) | https://github.com/visualizedigital/Pixal3D | IgorAherne/Pixal3D `e883514` |
 | Hi3D (`code/hi3d`) | https://github.com/visualizedigital/Hi3Dv1.0 | IgorAherne/Hi3Dv1.0 `5213112` |
+| Forge (`code/forge`) | https://github.com/visualizedigital/stable-diffusion-webui-forge | IgorAherne/stable-diffusion-webui-forge `7e79011` |
+| LATO.2 (`code/lato2`) | https://github.com/visualizedigital/LATO2-stableprojectorz | IgorAherne/LATO2-stableprojectorz `fbb1f5a` |
+| TriFlow (`code/triflow`) | https://github.com/visualizedigital/triflow | IgorAherne/triflow `5cf7f00` |
 
-`.gitmodules` points `code/pixal3d` and `code/hi3d` at those forks' `rocm` branches. The test pictures in
+`.gitmodules` points the five changed submodules at those forks' `rocm` branches. The test pictures in
 `rocm-tests/` are credited in `rocm-tests/ATTRIBUTION.md`.
 
 Reviewed: 2026-12-01 (night)
