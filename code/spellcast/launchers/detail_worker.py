@@ -47,6 +47,9 @@ from typing import Any
 _hip_wheel = "+rocm" in importlib.metadata.version("torch")
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "backend:native" if _hip_wheel else "backend:cudaMallocAsync")
 if _hip_wheel:
+    # New SeedVR2 tile shapes would otherwise benchmark convolution solvers on the artist's first prop.
+    # FAST reuses a known solver or selects one in immediate mode. MIOpen reads this per process.
+    os.environ.setdefault("MIOPEN_FIND_MODE", "FAST")
     # TheRock ships MIOpen's unversioned plugin name in the venv's development SDK.
     ck_lib = Path(sysconfig.get_path("purelib")) / "_rocm_sdk_devel" / "lib"
     if (ck_lib / "libMIOpenCKGroupedConv_gfx1201.so").is_file():

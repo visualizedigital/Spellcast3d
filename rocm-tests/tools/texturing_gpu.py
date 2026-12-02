@@ -10,10 +10,21 @@ import tempfile
 import time
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
 REFERENCE = ROOT / "rocm-tests/refs/bunker.png"
+
+
+def run_worker(out, kind, commands, env):
+    with (out / f"{kind}.log").open("w") as log:
+        proc = subprocess.run([sys.executable, ROOT / "code/spellcast/launchers/detail_worker.py"],
+                              input="".join(json.dumps(c) + "\n" for c in commands + [{"cmd": "quit"}]),
+                              stdout=subprocess.PIPE, stderr=log, text=True, env=env, timeout=900)
+    (out / f"{kind}.jsonl").write_text(proc.stdout)
+    replies = [json.loads(line) for line in proc.stdout.splitlines()]
+    assert proc.returncode == 0 and len(replies) == len(commands) and all(r.get("ok") for r in replies), replies
+    return replies
 
 
 def detail(out, kind, *, repeat=False, env=None):
@@ -31,14 +42,7 @@ def detail(out, kind, *, repeat=False, env=None):
     commands = [{**base, "cmd": "prepare"}, {**base, "cmd": "load"}, enlarge]
     if repeat:
         commands.append({**enlarge, "out": str(out / "repeat.png")})
-    commands.append({"cmd": "quit"})
-    with (out / f"{kind}.log").open("w") as log:
-        proc = subprocess.run([sys.executable, ROOT / "code/spellcast/launchers/detail_worker.py"],
-                              input="".join(json.dumps(c) + "\n" for c in commands),
-                              stdout=subprocess.PIPE, stderr=log, text=True, env=env, timeout=900)
-    (out / f"{kind}.jsonl").write_text(proc.stdout)
-    replies = [json.loads(line) for line in proc.stdout.splitlines()]
-    assert proc.returncode == 0 and len(replies) == len(commands)-1 and all(r.get("ok") for r in replies), replies
+    replies = run_worker(out, kind, commands, env)
     assert replies[-1]["size"] == [640, 640], replies
     image = np.asarray(Image.open(target).convert("RGB")).astype(np.float32)
     assert image.shape == (640, 640, 3) and image.std() > 2
@@ -50,16 +54,16 @@ def detail(out, kind, *, repeat=False, env=None):
 def seedvr2_timing(out):
     """Keep the shared caches intact and compare one first figure and its immediate repeat per worker."""
     results = {}
-    for trial in ("existing", "cold-default", "cold-fast"):
+    for trial in ("existing", "cold-dynamic-hybrid", "cold-fast"):
         folder = out / trial
         folder.mkdir()
-        env = dict(os.environ, OMP_NUM_THREADS="4", OPENBLAS_NUM_THREADS="1", HF_HUB_OFFLINE="1")
+        env = dict(os.environ, OMP_NUM_THREADS="4", OPENBLAS_NUM_THREADS="1", HF_HUB_OFFLINE="1",
+                   MIOPEN_FIND_MODE="DYNAMIC_HYBRID")
         if trial != "existing":
             for name, subdir in (("MIOPEN_USER_DB_PATH", "find-db"), ("MIOPEN_CUSTOM_CACHE_DIR", "kernels")):
                 cache = folder / subdir
                 cache.mkdir()
                 env[name] = str(cache)
-            env.pop("MIOPEN_FIND_MODE", None)
         if trial == "cold-fast":
             env["MIOPEN_FIND_MODE"] = "FAST"
         print(f"{trial} in {folder}", flush=True)
@@ -79,6 +83,65 @@ def seedvr2_timing(out):
         (folder / "result.json").write_text(json.dumps(data, indent=2) + "\n")
         results[trial] = data
         print(trial, data["enlarge_seconds"], diffs, flush=True)
+    return results
+
+
+def pixel_error(actual, expected, depth):
+    """RGB channel errors on the figure only. Empty sheet space would dilute the comparison."""
+    with Image.open(actual) as made, Image.open(expected) as baseline, Image.open(depth) as silhouette:
+        assert made.size == baseline.size == tuple(2 * n for n in silhouette.size)
+        mask = silhouette.convert("L").point(lambda x: 255 if x else 0).resize(made.size, Image.Resampling.NEAREST)
+        diff = ImageChops.difference(made.convert("RGB"), baseline.convert("RGB"))
+        hist = np.array(diff.histogram(mask)).reshape(3, 256).sum(axis=0)
+    count = int(hist.sum())
+    assert count > 0
+    return {"foreground_pixels": count // 3, "mean": float(hist @ np.arange(256) / count),
+            "p99": int(np.searchsorted(np.cumsum(hist), count * 0.99)), "max": int(np.flatnonzero(hist)[-1])}
+
+
+def replay_sheets(out, hub_run, mosr_baseline):
+    """Run the two saved hub sheets with fresh then reused kernel caches in independent worker processes."""
+    previous = json.loads((hub_run / "result.json").read_text())
+    project_dir = hub_run / "projects" / previous["project"]
+    prop = next(p for p in json.loads((project_dir / "project.json").read_text())["props"]
+                if p["id"] == previous["prop"])
+    omni = prop["omnitexture"]
+    sheets = [project_dir / "props" / prop["id"] / s["folder"] for s in omni["sheets"]]
+    assert previous["ok"] and len(sheets) == 2 and sum(len(s["views"]) for s in omni["sheets"]) == 8
+    env = dict(os.environ, OMP_NUM_THREADS="4", OPENBLAS_NUM_THREADS="1", HF_HUB_OFFLINE="1")
+    env.pop("MIOPEN_FIND_MODE", None)  # Exercise the installed worker's default.
+    for name, subdir in (("MIOPEN_USER_DB_PATH", "find-db"), ("MIOPEN_CUSTOM_CACHE_DIR", "kernels")):
+        cache = out / subdir
+        cache.mkdir()
+        env[name] = str(cache)
+    results = {}
+    errors = []
+    for run in ("cold", "warm"):
+        folder = out / run
+        folder.mkdir()
+        commands = [{"cmd": cmd, "kind": "detailed", "models": str(ROOT / "models/qwen-image/detail")}
+                    for cmd in ("prepare", "load")]
+        for sheet in sheets:
+            commands.append({"cmd": "enlarge", "picture": str(sheet / "projected.png"),
+                             "depth": str(sheet / "1-render.png"), "out": str(folder / f"{sheet.name}.png"),
+                             "boldness": omni["settings"]["detail_boldness"]})
+        replies = run_worker(folder, "detailed", commands, env)
+        assert (folder / "detailed.log").read_text().count("Starting upscaling generation") == 8
+        metrics = [pixel_error(folder / f"{s.name}.png", s / "detailed.png", s / "1-render.png") for s in sheets]
+        results[run] = {"sheet_seconds": [r["seconds"] for r in replies[2:]], "error_8bit": metrics}
+        errors += metrics
+        print(run, results[run], flush=True)
+    # MoSR shares the worker and its process-wide MIOpen setting.
+    folder = out / "upscaled"
+    folder.mkdir()
+    results["upscaled"] = detail(folder, "upscaled", env=env)
+    assert (folder / "input.png").read_bytes() == (mosr_baseline / "input.png").read_bytes()
+    metrics = pixel_error(folder / "upscaled.png", mosr_baseline / "upscaled.png", folder / "depth.png")
+    results["upscaled"]["error_8bit"] = metrics
+    errors.append(metrics)
+    results["quality_ok"] = all(d["mean"] <= 1 and d["p99"] <= 5 for d in errors)
+    (out / "comparisons.json").write_text(json.dumps(results, indent=2) + "\n")
+    assert results["quality_ok"], f"Compare saved images in {out}: {errors}"
     return results
 
 
@@ -136,14 +199,16 @@ def render(path, out):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("test", choices=["upscaled", "detailed", "render", "seedvr2-timing"])
+    parser.add_argument("test", choices=["upscaled", "detailed", "render", "seedvr2-timing", "detail-sheets"])
     parser.add_argument("out", type=Path, nargs="?")
     parser.add_argument("--glb", type=Path)
+    parser.add_argument("--hub-run", type=Path, help="successful texture run with its saved painted sheets")
+    parser.add_argument("--mosr-baseline", type=Path, help="engines run's upscaled output folder")
     args = parser.parse_args()
     if args.out is None:
-        if args.test != "seedvr2-timing":
+        if args.test not in ("seedvr2-timing", "detail-sheets"):
             parser.error("output directory required")
-        args.out = Path(tempfile.mkdtemp(prefix="seedvr2-timing-", dir=ROOT / "projects/gpu-jobs/texturing"))
+        args.out = Path(tempfile.mkdtemp(prefix=args.test + "-", dir=ROOT / "projects/gpu-jobs/texturing"))
     print("Output", args.out, flush=True)
     import torch
     assert torch.version.hip and "gfx1201" in torch.cuda.get_device_properties(0).gcnArchName
@@ -153,6 +218,10 @@ if __name__ == "__main__":
         result = render(args.glb, args.out)
     elif args.test == "seedvr2-timing":
         result = seedvr2_timing(args.out)
+    elif args.test == "detail-sheets":
+        if not args.hub_run or not args.mosr_baseline:
+            parser.error("--hub-run and --mosr-baseline required for detail-sheets")
+        result = replay_sheets(args.out, args.hub_run, args.mosr_baseline)
     else:
         result = detail(args.out, args.test)
     result.update(seconds=round(time.monotonic()-began, 2), gpu=torch.cuda.get_device_name(),
