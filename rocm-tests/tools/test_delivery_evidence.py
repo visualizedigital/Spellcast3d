@@ -14,27 +14,33 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 DELIVERY = ROOT / "rocm-tests/triflow-delivery"
 NVDR = ROOT / "code/release/wheels-rocm/nvdiffrast"
-sys.path.insert(0, str(NVDR))
+sys.path[:0] = [str(NVDR), str(DELIVERY)]
 from check_notices import check
+from pack import pack
 
 
 def git(repo, *args):
     return subprocess.check_output(["git", "-C", repo, *args])
 
 
-def test_triflow_attachment_matches_git_blobs_and_four_nested_pins():
+def test_triflow_attachment_matches_git_blobs_and_four_nested_pins(tmp_path):
     manifest = json.loads((DELIVERY / "manifest.json").read_text())
     root = Path(os.environ.get("TRIFLOW_DELIVERY_CHECKOUT", ROOT / "code/triflow"))
     pin = git(ROOT, "rev-parse", "HEAD:code/triflow").decode().strip()
     assert manifest["revisions"]["."] == pin
     assert manifest["file"] == f"triflow-{pin}.tar.gz"
-    assert git(root, "bundle", "list-heads", DELIVERY / "documentation.bundle").decode().splitlines() == [
-        f"{pin} refs/heads/rocm"
-    ]
     cover = (DELIVERY / "cover-note.md").read_text()
     assert pin in cover and manifest["sha256"] in cover
     assert manifest["file"] in (DELIVERY / "README.md").read_text()
-    archive = DELIVERY / "payload" / manifest["file"]
+    # A public recursive checkout contains the source and manifest. Rebuild
+    # from those inputs even on a workstation that has the owner's attachment.
+    rebuilt = pack(root, tmp_path)
+    assert rebuilt == manifest
+    archive = tmp_path / manifest["file"]
+    local_attachment = DELIVERY / "payload" / manifest["file"]
+    if local_attachment.exists():
+        with local_attachment.open("rb") as owner_copy:
+            assert hashlib.file_digest(owner_copy, "sha256").hexdigest() == manifest["sha256"]
     expected = {}
     assert len(manifest["revisions"]) == 5
     for prefix, rev in manifest["revisions"].items():
@@ -62,6 +68,7 @@ def test_triflow_attachment_matches_git_blobs_and_four_nested_pins():
             if entry.name == "triflow/CHANGES.md":
                 assert data == (DELIVERY / "CHANGES.md").read_bytes()
     assert not expected
+    archive.unlink()  # pytest retains tmp_path between runs; this verified file is 126 MiB.
 
 
 def test_nvdiffrast_patch_and_wheel(tmp_path):

@@ -1,10 +1,10 @@
 # Hi3D review fixes on ROCm
 
-**The RX computes different FP32 dot products for the same feature and weights in different rows of a single library GEMM.** Bisection reproduced the difference inside the production convolution and in an isolated same-GEMM control. Hi3D `712829c` gives every HIP large-convolution product the same input-channel reduction order. Full-field RX acceptance and the speed cost of this change await the host. Reviewed 2026-12-01.
+Hi3D `712829c` passed all three RX checks in `verify.aLnKbM`. The fixed HIP product matched across row slots in all six controls. The frozen bunker produced **264,086,400 bit-identical FP32 values** across the two VRAM budgets. The drone finished in 147.6 s as one welded component. Reviewed December 1, 2026. [RX verification](../evidence/hi3d-verify.json)
 
 ## ▌ Confirmed cause and fix
 
-In `bisect.dpvvRj`, both budget prefixes matched every recorded feature and normalization statistic before sweep 15. Every coordinate and every convolution input, including halos, matched. The first differing output was at global row **1,972,488**, channel 102, grid coordinate (391, 305, 981). Its center product used slots 6,408 and 8,050 of the same 65,536 × 128 FP32 layout. The raw FP32 product bits were 1,052,497,912 and 1,052,497,913. Both isolated slab replays reproduced their respective production outputs. [Full-row bisection](../../projects/gpu-jobs/fix-hi3d/bisect.dpvvRj/bisection.json)
+In `bisect.dpvvRj`, both budget prefixes matched every recorded feature and normalization statistic before sweep 15. Every coordinate and every convolution input, including halos, matched. The first differing output was at global row **1,972,488**, channel 102, grid coordinate (391, 305, 981). Its center product used slots 6,408 and 8,050 of the same 65,536 × 128 FP32 layout. The raw FP32 product bits were 1,052,497,912 and 1,052,497,913. Both isolated slab replays reproduced their respective production outputs. [Bisection](../evidence/hi3d-diagnostics.json)
 
 | 8,192 MiB slab (zero-based) | First differing global row | Differing output elements |
 |---:|---:|---:|
@@ -13,9 +13,9 @@ In `bisect.dpvvRj`, both budget prefixes matched every recorded feature and norm
 | 2 | 3,935,933 | 203,193 |
 | 3 | 5,895,854 | 90,616 |
 
-All six isolated controls reproduced both production product bit patterns within one GEMM. Five first differed at the center and one at offset 3. The noncentral pair landed in slots **53,992 and 21,051** after compacting valid neighbors. Its displacement differs from the center's. Aligning outer slab starts alone therefore cannot fix the sparse-offset products. Preserving exact library slots would require whole-level pair ranks or padding the sparse products. Sampling every 32nd final coordinate found 48.0% mean occupancy across the 27 offsets, implying about 2.08× the original dot products for dense all-row padding on this field. [Per-offset controls](../../projects/gpu-jobs/fix-hi3d/bisect.dpvvRj/operations.json)
+All six isolated controls reproduced both production product bit patterns within one GEMM. Five first differed at the center and one at offset 3. The noncentral pair landed in slots **53,992 and 21,051** after compacting valid neighbors. Its displacement differs from the center's. Aligning outer slab starts alone therefore cannot fix the sparse-offset products. Preserving exact library slots would require whole-level pair ranks or padding the sparse products. Sampling every 32nd final coordinate found 48.0% mean occupancy across the 27 offsets, implying about 2.08× the original dot products for dense all-row padding on this field. [Bisection](../evidence/hi3d-diagnostics.json)
 
-The HIP large path keeps the packed neighbor rows and existing 65,536-row memory cap. Each Triton program computes a 32 × 32 output tile, visits successive 16-channel blocks in the same order, and accumulates IEEE FP32 products for the shipped FP32 weights. Row and slab positions affect addressing and tail masks. The kernel has a fixed configuration and performs no autotuning. CUDA continues to run its original spconv and cuBLAS path. [HIP dispatch](../../code/hi3d/sparc3d/ops/sparse_backend.py) · [Product kernel](../../code/hi3d/sparc3d/ops/triton/row_product.py)
+The HIP large path keeps the packed neighbor rows and existing 65,536-row memory cap. Each Triton program computes a 32 × 32 output tile, visits successive 16-channel blocks in the same order, and accumulates IEEE FP32 products for the shipped FP32 weights. Row and slab positions affect addressing and tail masks. The kernel has a fixed configuration and performs no autotuning. The product measurements below are for the HIP path. [HIP dispatch](../../code/hi3d/sparc3d/ops/sparse_backend.py) · [Product kernel](../../code/hi3d/sparc3d/ops/triton/row_product.py)
 
 ### RX acceptance and speed measurement
 
@@ -23,22 +23,22 @@ The HIP large path keeps the packed neighbor rows and existing 65,536-row memory
 /usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /usr/bin/systemd-run --user --scope -q -p MemoryMax=25G -p MemorySwapMax=0 /home/ryan/spellcast3d-rocm/rocm-tests/tools/hi3d_fix_job.sh verify
 ```
 
-Allow **4–8 minutes**, plus about a minute for the automatic repeat if field equality fails. The wrapper prints its `projects/gpu-jobs/fix-hi3d/verify.*` directory, which holds `status.json` and both child attempt paths. It uses the existing checked latent and local models.
+The manager ran the command on the RX 9070 XT under a 25 GiB host RAM limit. The `products`, `replay` and `drone` exit codes were all zero. For the 65,536-row products, median GPU time increased from 0.201 to 0.805 ms at width 128 and from 0.132 to 0.477 ms at width 40. All six fixed controls had zero differing output channels and stayed within the independent FP64 roundoff bound. [Product controls and timings](../evidence/hi3d-verify.json)
 
-| Output | What it checks or measures |
-|---|---|
-| `products.json` | Reproduce the six original BLAS controls. Require identical bits in **all 128 channels** at the original row slots for the fixed product, plus agreement with an independent FP64 dot within the FP32 roundoff bound. |
-| `products.json` timings | Interleaved GPU-event timings for the original and fixed products on the same 65,536 real feature rows, at output widths 128 and 40. Seven samples of five warm calls per implementation and width. |
-| Replay `comparison.json` | Require finite, bit-identical coordinates, matrix and all 40 field channels under different partitions. Report previous and current wall time for the full decode and the five large sweeps at each budget. |
-| Drone `timing.json` and `components.json` | Full launcher rerun, item and batch times, and welded-component count. The last verified run on `71a1852` took 145.3 s item and 169.4 s batch, with one component. |
+| Budget (MiB) | Large windows | Five large sweeps, before → fixed (s) | Full decode, before → fixed (s) |
+|---:|---:|---:|---:|
+| 12,288 | 13 | 11.934 → 14.794 | 24.181 → 25.934 |
+| 8,192 | 22 | 11.321 → 14.241 | 22.235 → 25.454 |
 
-For the timing comparison, the instrumented baseline at 12,288 MiB was **24.181 s** total and 11.934 s in the large sweeps. At 8,192 MiB it was 22.235 s and 11.321 s. Each result identifies whether the archived latent and window sizes match. [Baseline at 12,288 MiB](../../projects/gpu-jobs/fix-hi3d/replay.dMpHLo/12288/decode.json) · [Baseline at 8,192 MiB](../../projects/gpu-jobs/fix-hi3d/replay.dMpHLo/8192/decode.json)
+Each timing compares the same latent and partition at its budget. Between budgets, all 6,602,160 coordinate triples, 16 transform entries and 40 FP32 field channels matched. There were zero nonfinite pairs and zero corner-logit sign changes. The complete `values.npy` files both hashed to `46dacff4e57c3ac2ce776cc0ace9f3f24b12c20c734125b6df99b06caeb1a80d`. [Full-field comparison and per-file hashes](../evidence/hi3d-verify.json)
+
+The drone item took **147.6 s** and its launcher batch took 172.1 s. The output contained 294,420 faces in one welded component. The previous `71a1852` item took 145.3 s and its batch took 169.4 s. [Final drone](../evidence/hi3d-verify.json) · [Earlier drone](../evidence/hi3d-diagnostics.json)
 
 ---
 
-## ▌ RX verification and first divergent layer
+## ▌ Earlier RX verification and first divergent layer
 
-The manager ran `verify.ixhFtN` at 20:13–20:17 under the shared lock and 25 GiB cap. Replay exited 1, and the drone exited 0. Parent `c58504d` pins Hi3D `71a1852`. [Job status](../../projects/gpu-jobs/fix-hi3d/verify.ixhFtN/status.json)
+The manager ran `verify.ixhFtN` at 20:13–20:17 under the shared lock and 25 GiB cap. Replay exited 1, and the drone exited 0. Parent `c58504d` pins Hi3D `71a1852`. [Earlier batch status](../evidence/hi3d-diagnostics.json)
 
 | Comparison | Result |
 |---|---|
@@ -48,7 +48,7 @@ The manager ran `verify.ixhFtN` at 20:13–20:17 under the shared lock and 25 Gi
 | Prior vs. patched decoder at each budget | `cmp` matched both complete `values.npy` files between `replay.gsOIgj` and `replay.dMpHLo` |
 | Warm drone vs. archived baseline | 145.3 vs. 147.2 s item, 169.4 vs. 173.7 s batch, 1 welded component, 293,476 faces |
 
-The **first 25** of 42 fingerprints match across budgets, including every recorded normalization statistic up through sweep 14 and the sampled convolution input at sweep 15. The first difference is `15-resnet1-L3/conv-output` (128→128 channels, two slabs versus four). Its stored hidden rows and the subsequent normalization statistics then differ. Every 1,024th core row was sampled at the convolution boundary. All 6,602,160 saved final coordinates are unique and in lexicographic order. [Cross-budget comparison](../../projects/gpu-jobs/fix-hi3d/replay.dMpHLo/comparison.json) · [Fixed-budget control](../../projects/gpu-jobs/fix-hi3d/replay.dMpHLo/repeat-comparison.json) · [Drone result](../../projects/gpu-jobs/fix-hi3d/drone.5mTSVB/timing.json)
+The **first 25** of 42 fingerprints match across budgets, including every recorded normalization statistic up through sweep 14 and the sampled convolution input at sweep 15. The first difference is `15-resnet1-L3/conv-output` (128→128 channels, two slabs versus four). Its stored hidden rows and the subsequent normalization statistics then differ. Every 1,024th core row was sampled at the convolution boundary. All 6,602,160 saved final coordinates are unique and in lexicographic order. [Earlier cross-budget and repeat controls](../evidence/hi3d-diagnostics.json)
 
 ### Completed bisection
 
@@ -60,7 +60,7 @@ On the first affected pair of slabs it replays the production convolution with t
 /usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /usr/bin/systemd-run --user --scope -q -p MemoryMax=25G -p MemorySwapMax=0 /home/ryan/spellcast3d-rocm/rocm-tests/tools/hi3d_fix_job.sh bisect
 ```
 
-The host finished this diagnostic on `71a1852` at 20:28–20:29, exit 0. Both prefixes reproduced the archived windows and output samples. The five production sweeps and the drone are exercised separately by the acceptance batch above. [Bisection log](../../projects/gpu-jobs/fix-hi3d/bisect.dpvvRj/job.log)
+The host finished this diagnostic on `71a1852` at 20:28–20:29, exit 0. Both prefixes reproduced the archived windows and output samples. The five production sweeps and the drone are exercised separately by the acceptance batch above. [Bisection](../evidence/hi3d-diagnostics.json)
 
 ---
 
@@ -70,16 +70,16 @@ At upstream Hi3D `5213112`, `sparc3d/models/autoencoders/streamed.py:14` specifi
 
 The large path takes native spconv neighbor pairs and evaluates explicit padded matrix products in center and mirrored-offset order. Each offset contributes at most once to each target. Streamed GroupNorm reduces fixed 32,768-row chunks in FP64. The claim is specific to streamed decode on one card. The available CUDA evidence is upstream's recorded measurement.
 
-The scratch hub finished the bunker in **707.0 s** wall time, with 658.5 s item time, and served a 16,650,440-byte GLB. The capture log records completed flex convolution and SDPA window calls. The frozen pass-three latent has 100,545 points and SHA-256 `a0706f6d60e6e5d2ec50a0919d92f696e876eb181602bd6cd228fda3b29d5d76`. [Capture](../../projects/gpu-jobs/fix-hi3d/capture.rKMaVd/hub-gpu-result.json)
+The scratch hub finished the bunker in **707.0 s** wall time, with 658.5 s item time, and served a 16,650,440-byte GLB. The capture log records completed flex convolution and SDPA window calls. The frozen pass-three latent has 100,545 points and SHA-256 `a0706f6d60e6e5d2ec50a0919d92f696e876eb181602bd6cd228fda3b29d5d76`. [Capture](../evidence/hi3d-diagnostics.json)
 
 | Budget (MiB) | Slabs per final sweep¹ | Decode (s) | Host stores (MiB) |
 |---:|---|---:|---:|
 | 12,288 | 2, 3, 3, 3, 2 | 28.8 | 0 |
 | 8,192 | 4, 5, 5, 5, 3 | 24.2 | 0 |
 
-¹ The two ResNet blocks' four convolutions followed by `conv_out`. Every one of those 13 or 22 calls used the large path with fixed-height products. The earlier sweeps, including final-level projection for the first normalization, each used one piece at both budgets. The final blocks have identity shortcuts. The flex autotuner never saw a changing slab size in these traces, and both runs started after sampling from the same saved latent. [12,288 MiB trace](../../projects/gpu-jobs/fix-hi3d/replay.gsOIgj/12288/decode.json) · [8,192 MiB trace](../../projects/gpu-jobs/fix-hi3d/replay.gsOIgj/8192/decode.json)
+¹ The two ResNet blocks' four convolutions followed by `conv_out`. Every one of those 13 or 22 calls used the large path with fixed-height products. The earlier sweeps, including final-level projection for the first normalization, each used one piece at both budgets. The final blocks have identity shortcuts. The flex autotuner never saw a changing slab size in these traces, and both runs started after sampling from the same saved latent. [First replay](../evidence/hi3d-diagnostics.json)
 
-Rechecking the saved fields on CPU reproduced the original comparison. The drone did not run in that queue. [Original comparison](../../projects/gpu-jobs/fix-hi3d/replay.gsOIgj/comparison.json)
+Rechecking the saved fields on CPU reproduced the original comparison. The drone did not run in that queue. [First replay](../evidence/hi3d-diagnostics.json)
 
 | Quantity | Result |
 |---|---:|
@@ -97,7 +97,7 @@ Rechecking the saved fields on CPU reproduced the original comparison. The drone
 | 338–387 | 0.0002528 |
 | 392–409 | 0.0004540 |
 
-The increases bracket the first low-budget slab cuts of the first ResNet block, near x=314 for its shortcut read and x=391 for its normalized input. These locations motivated testing `ChildSource.get()`, which planned projection tiles starting at the requested parent box. Fixing tile membership and GEMM row position produced identical before/after fields at each budget on this input. [Per-x counts and squared errors](../../projects/gpu-jobs/fix-hi3d/field-error-by-x.npy)
+The increases bracket the first low-budget slab cuts of the first ResNet block, near x=314 for its shortcut read and x=391 for its normalized input. These locations motivated testing `ChildSource.get()`, which planned projection tiles starting at the requested parent box. Fixing tile membership and GEMM row position produced identical before/after fields at each budget on this input. [Per-x RMS and input digest](../evidence/hi3d-diagnostics.json)
 
 ---
 
@@ -157,9 +157,9 @@ The initial scratch preflight requested an installer pin receipt unavailable for
 
 ---
 
-## ▌ Completed RX verification batch
+## ▌ Verification procedure
 
-The completed batch reused the checksummed capture, ran the two budgets in fresh processes and then ran the drone through `run_pixal3d_batch.py`. The `verify.ixhFtN` directory contains `replay.path`, `drone.path`, `status.json` and `job.log`. All attempts live under `projects/gpu-jobs/fix-hi3d/`.
+The final batch, `verify.aLnKbM`, reused the checksummed capture, ran both budgets in fresh processes and exercised the drone through `run_pixal3d_batch.py`. Its child runs were `replay.idFY6G` and `drone.RcyX36`. The earlier `verify.ixhFtN` records the failed cross-budget control on the previous kernel. [Final batch](../evidence/hi3d-verify.json) · [Earlier batch](../evidence/hi3d-diagnostics.json)
 
 ```sh
 /usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /usr/bin/systemd-run --user --scope -q -p MemoryMax=25G -p MemorySwapMax=0 /home/ryan/spellcast3d-rocm/rocm-tests/tools/hi3d_fix_job.sh verify
@@ -182,9 +182,8 @@ All models are local. Model download size is **0 GB**. Two complete dumps take a
 
 ## ▌ Remaining work
 
-- Record RX per-product slot equality, full-field equality, large-sweep cost and drone timing/component count for Hi3D `712829c`.
 - On the eventual RTX with the fork installed, run `sparc3d.nn.fused.check(torch.device("cuda"))` and require its success flag. The CPU predicate check covers the cancellation decision only. For a checkout with this layout, the exact invocation is below.
-- The manager owns the parent gitlink update from `71a1852` to `712829c`. Future publication needs the verified Hi3D source and its parent pin. The installed HIP wheels can be reused.
+- Parent `6d64a33` pins the verified Hi3D `712829c`. Release publication of the corresponding source and parent remains with the owner.
 
 ```sh
 /usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock env PYTHONPATH=/home/ryan/spellcast3d-rocm/code/hi3d /home/ryan/spellcast3d-rocm/code/venvs/pixal3d/bin/python -c 'import torch; from sparc3d.nn import fused; assert torch.version.cuda and not torch.version.hip; ok, why = fused.check(torch.device("cuda")); print(ok, why); raise SystemExit(int(not ok))'

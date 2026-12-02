@@ -1,0 +1,56 @@
+{
+  "installer_implementation_revision": "9ec1e17d4eb65b0e4fde836a39b9ce1c56876f98",
+  "upstream_pixal3d_revision": "e88351469e62175db6c14b864d3dea72a3111f2c",
+  "model_identity": {
+    "same_manifest_bytes": true,
+    "files": 34,
+    "total_bytes": 49450409980,
+    "hf": {
+      "Ruicheng/moge-2-vitl": "39c4d5e957afe587e04eec59dc2bcc3be5ecd968",
+      "TencentARC/Pixal3D": "b0cb2e1b794cab9aa0ac38a95d794a4d9337437f"
+    },
+    "naf": {
+      "revision": "37f2dfc180f2de53d98bd601109c0da0dd6b0f43",
+      "tree_sha256": "d5615e1f87c3c2013f9511bb01e6a2c4111ee3352ade3a5ac0e123b3ae601015"
+    }
+  },
+  "provisioning": {
+    "single_view": {
+      "files": 25,
+      "bytes": 27450090500,
+      "offline_s": 23.37
+    },
+    "multi_view": {
+      "files": 9,
+      "bytes": 22000319480,
+      "offline_s": 20.69
+    },
+    "fresh_aux_single_view_s": 79.87
+  },
+  "wheel_transfer": {
+    "wheel_count": 5,
+    "bytes": 37280615,
+    "cold_requests": 5,
+    "warm_requests": 0,
+    "wheel_sha256": {
+      "cumesh-0.0.1.post7+rocm-cp311-cp311-linux_x86_64.whl": "87cd1daff51ec226341ff91516af0257501b1e7e076cc920cac7f754b092a789",
+      "flex_gemm-0.0.1+rocm-cp311-cp311-linux_x86_64.whl": "f65fc25e6bb461530528e0118dee8606fc7e66ac44090fb3f33a3c0fa135ad5b",
+      "nvdiffrast-0.4.0+spellcast3d.1.rocm-cp311-cp311-linux_x86_64.whl": "a2d0e3980e94352f886870c8f7b66606ae5dc9f6fadf4d120514d2745ad0547f",
+      "nvdiffrec_render-0.0.0+rocm-cp311-cp311-linux_x86_64.whl": "cdc6f118a6abea3db236424d9b67f0b3bbf7c14feeb784c4dc81e1538fc4bdcf",
+      "o_voxel-0.0.1+rocm-cp311-cp311-linux_x86_64.whl": "f99062f145d4dc022bc7c431d6aaf9364c7de559de16777a804bec113ba73d59"
+    }
+  },
+  "linux_zip": {
+    "entries": 2717,
+    "bytes": 347533209,
+    "sha256": "df53f193195bcaa36b6d4696d0320dcdd595ea08638f23e06a4f9d2b49afb80c"
+  },
+  "raw_sha256": {
+    "fix-installer/upstream-identity.json": "cc047230a2acc1184a72bf1b2a3ce76fa316e5b0d057008e2b727c94a8a0211d",
+    "fix-installer/rocm-identity.json": "cc047230a2acc1184a72bf1b2a3ce76fa316e5b0d057008e2b727c94a8a0211d",
+    "fix-installer/offline-models.log": "df3e763a267b135699f6a41dbe5ac1ce85378471a35121aa80573a5b75986a86",
+    "fix-installer/fresh-aux.log": "236551905761a5303b763d41f846292469e795a49833330c0a6434ac6bfbeaaf",
+    "fix-installer/wheel-transfer.log": "10d632a52ae1c8a29fd1f9bf55b2a70e41088dcee72b77d15ca483bd303814ab",
+    "fix-installer/stage.log": "51b7fe9cff2f5c16158a33087fa5fcc75a3f0ac5ef5799e86b31e7f631fabde7"
+  }
+}

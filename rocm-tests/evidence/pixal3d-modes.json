@@ -1,0 +1,167 @@
+{
+  "attempts": [
+    {
+      "run": "modes-g5mp8unm",
+      "arch": "gfx1201",
+      "recorded_revisions": {
+        ".": "c58504de9f3d22d8e5d9b708e6e84fcf09923b45",
+        "code/pixal3d": "2741796f8e49a7187c83fbddf33f619c290150f2"
+      },
+      "cases": {
+        "resume": {
+          "job": "j_50e6e540",
+          "status": "done",
+          "wall_s": 73.0,
+          "items": [
+            {
+              "id": "p_53c715",
+              "sha256": "55acf9296f4c324dfe95dc06fd63b375082ab1657476325b20bda2eae399b522",
+              "bytes": 10718752,
+              "mode": "single",
+              "views": 1,
+              "seconds": null,
+              "seed": 42
+            }
+          ],
+          "checkpoint": {
+            "bytes": 2934916,
+            "sha256": "8476354ac52b3d6176b392adf70f8b065f2abc8fb7addba346814fca08a37c9f"
+          },
+          "same_work_directory": true,
+          "different_launcher_pid": true,
+          "skipped_on_resume": [
+            "cutout",
+            "camera",
+            "features",
+            "ss",
+            "cond_lr",
+            "lr",
+            "upsample",
+            "cond_hr",
+            "hr",
+            "tex"
+          ],
+          "executed_on_resume": [
+            "finish"
+          ]
+        },
+        "spill": {
+          "job": "j_d593ac99",
+          "status": "error",
+          "wall_s": 7.0,
+          "probe_error": "allocator cap received an unindexed device"
+        },
+        "wave": {
+          "job": "j_1effff48",
+          "status": "done",
+          "wall_s": 140.0,
+          "items": [
+            {
+              "id": "p_f2c040",
+              "sha256": "83fa95e31512ed243bf0aa950f481073c0a26c559cf518fb15f4a8d18e1ae96a",
+              "bytes": 10221752,
+              "mode": "multi",
+              "views": 2,
+              "seconds": 73.1,
+              "seed": 42
+            },
+            {
+              "id": "p_20f849",
+              "sha256": "ed48ca0230425b89b9123d161094dbc3e7c5657d7e208aa2156d16e358d19476",
+              "bytes": 10653280,
+              "mode": "single",
+              "views": 1,
+              "seconds": 50.3,
+              "seed": 42
+            }
+          ],
+          "ss": {
+            "props": [
+              "p_f2c040",
+              "p_20f849"
+            ],
+            "wave": 1,
+            "waves": 1
+          }
+        }
+      },
+      "driver_revision": "3e6aed8270759d8bd0cce2aa6042b94ac85d6ca2",
+      "input_sha256": {
+        "single_view": "055a42f10bc95b1dcaa6763751d081c442456bcac0d03c992b30e54621281713",
+        "multi_view_sheet": "71acb829c864bbe7055e4bf32c232a90269f0667f7bd1a507a241b108ef9fddc"
+      },
+      "raw_sha256": {
+        "fix-ui-evidence/modes-g5mp8unm/result.json": "aaf7fbe6bfc4eed2f8d10e22d5ba3408259326430151194975543bd25b150a72",
+        "fix-ui-evidence/modes-g5mp8unm/events.jsonl": "050804ccb254fc4eecc911ba486a5f43c88730bab9dfc92d01e5ba89ead75ab3",
+        "fix-ui-evidence/modes-g5mp8unm/resume-job.json": "2da6a567df73a952ed21972aff39a07c7db7acfd189ac36b7817cd27ed6f4fab",
+        "fix-ui-evidence/modes-g5mp8unm/spill-job.json": "84348cd9b3271ff1a77bea4dd53e0f577833030f85c53d0cd6f24d8635baf43d",
+        "fix-ui-evidence/modes-g5mp8unm/wave-job.json": "41e068cd6eb2d0738e2c20d185c4b49d95ba11141d8466ea0fcb8fd4352fd1bc"
+      },
+      "scratch_probe_sha256": "89451109ee71daecd842048b786ff63aea0cb978a0e3f321a5e916eb17acb33a"
+    },
+    {
+      "run": "modes-osunllkv",
+      "arch": "gfx1201",
+      "recorded_revisions": {
+        ".": "feb0c8719056e1cea1a6e9089b7cfa81f662a273",
+        "code/pixal3d": "2741796f8e49a7187c83fbddf33f619c290150f2"
+      },
+      "cases": {
+        "spill": {
+          "job": "j_aae03d52",
+          "status": "done",
+          "wall_s": 82.0,
+          "items": [
+            {
+              "id": "p_722703",
+              "sha256": "f8969229f712447077a921c9ebe070030c0619a01f2de658a37ed0ad74b28f79",
+              "bytes": 10692972,
+              "mode": "single",
+              "views": 1,
+              "seconds": 61.7,
+              "seed": 42
+            }
+          ],
+          "retry_events": [
+            {
+              "kind": "allocator_probe",
+              "mode": "normal",
+              "device_index": 0
+            },
+            {
+              "kind": "allocator_oom",
+              "mode": "normal"
+            },
+            {
+              "kind": "allocator_probe",
+              "mode": "tight",
+              "device_index": 0
+            },
+            {
+              "kind": "allocator_oom",
+              "mode": "tight"
+            },
+            {
+              "kind": "prop_spilled",
+              "part": "ss"
+            },
+            {
+              "kind": "prop_done",
+              "part": "finish"
+            }
+          ]
+        }
+      },
+      "driver_revision": "468cc5a8a6ab695a3d5cbb7d4281219623ecfdbe",
+      "input_sha256": {
+        "single_view": "055a42f10bc95b1dcaa6763751d081c442456bcac0d03c992b30e54621281713"
+      },
+      "raw_sha256": {
+        "fix-ui-evidence/modes-osunllkv/result.json": "83262202c839a9bd617e27dbc9b39ab45a168e44a89b1fa76d0e3ec7cee11a00",
+        "fix-ui-evidence/modes-osunllkv/events.jsonl": "b6513ea2b177ef254a2c4b23838393cb9920b8859066343ec950367e8ac1a64b",
+        "fix-ui-evidence/modes-osunllkv/spill-job.json": "457d68f5df3f7fb2ee9681112f0542e03589e7d603d16a63c328e635256edede"
+      },
+      "scratch_probe_sha256": "8286973ff0ea97d714e85d668abeb5e6b9b2aaf90ac541397295f34428d8b779"
+    }
+  ]
+}

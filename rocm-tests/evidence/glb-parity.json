@@ -1,0 +1,1352 @@
+{
+  "run": "rescore-kzhpDA",
+  "metrics_driver_revision": "3e6aed8270759d8bd0cce2aa6042b94ac85d6ca2",
+  "rtx_upstream_revision": "1fab2d33e76c64d8fd351e33a55bcca8ed60ddac",
+  "historical_rtx_weight_identity": "unverified",
+  "raw_sha256": {
+    "fix-ui-evidence/rescore-kzhpDA/parity.json": "9dc7c18d830a407b3db4cb4c415c8566c60f81aaa7e1f21d74e8e1e58f43284a"
+  },
+  "pairs": {
+    "barn-frag": {
+      "amd": {
+        "sha256": "e14f38fd30259ffe1907505f9919fa8e2d63677e83473700ac8c0174aa88730c",
+        "faces": 297358,
+        "area": 2.263704093277345,
+        "pieces": 185,
+        "main_share": 0.9689700630216775
+      },
+      "nvidia": {
+        "sha256": "ea97b28d297a5a5fc0b18cda3fc8a801cfbc09d6afe2bb868316307a2e6a8ce2",
+        "faces": 301941,
+        "area": 4.081843526105288,
+        "pieces": 2,
+        "main_share": 0.999980128568164
+      },
+      "reference": "barn-1536",
+      "surface_distance": {
+        "mean": 0.0012161324309532613,
+        "p95": 0.0036368152685110604,
+        "amd_to_nvidia": {
+          "mean": 0.0006572493066664113,
+          "p95": 0.002079768823957904
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0017750155552401106,
+          "p95": 0.004148710963097272
+        },
+        "amd_diagonal": 1.4024322171916264,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9994327843137253,
+            "mae_to_other": 0.0010023137254901926
+          },
+          "metallic": {
+            "mean": 0.0019218039215686275,
+            "mae_to_other": 0.0019388627450980388
+          },
+          "roughness": {
+            "mean": 0.7824638823529413,
+            "mae_to_other": 0.0484929803921568
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9993816274509804,
+            "mae_to_other": 0.0009985098039215652
+          },
+          "metallic": {
+            "mean": 2.494117647058824e-05,
+            "mae_to_other": 0.001955529411764706
+          },
+          "roughness": {
+            "mean": 0.8308948235294119,
+            "mae_to_other": 0.04843241176470582
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": -44.54211488510267
+    },
+    "silos-frag": {
+      "amd": {
+        "sha256": "e2502d1fa0005ceb17ae854ce46dc72af805db648619559579621a2940d1b05a",
+        "faces": 281960,
+        "area": 2.482887618176513,
+        "pieces": 53,
+        "main_share": 0.9947297489005533
+      },
+      "nvidia": {
+        "sha256": "18381958342ed3abe4eb182db68d35a51a6d1304c1c39f3b5b770617e3160b1d",
+        "faces": 299705,
+        "area": 2.4803472974493577,
+        "pieces": 10,
+        "main_share": 0.9993693798902253
+      },
+      "reference": "silos-1536",
+      "surface_distance": {
+        "mean": 0.001130065311408796,
+        "p95": 0.0034238607633090053,
+        "amd_to_nvidia": {
+          "mean": 0.0010986121664337991,
+          "p95": 0.0033664170111845026
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0011615184563837926,
+          "p95": 0.0034914690424903755
+        },
+        "amd_diagonal": 1.4281115051800222,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9994208823529414,
+            "mae_to_other": 0.0009033529411764677
+          },
+          "metallic": {
+            "mean": 2.050980392156862e-05,
+            "mae_to_other": 4.437254901960783e-05
+          },
+          "roughness": {
+            "mean": 0.882176235294118,
+            "mae_to_other": 0.004045254901960771
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9995027058823528,
+            "mae_to_other": 0.0009185294117647028
+          },
+          "metallic": {
+            "mean": 2.0745098039215688e-05,
+            "mae_to_other": 3.86470588235294e-05
+          },
+          "roughness": {
+            "mean": 0.886198941176471,
+            "mae_to_other": 0.004038588235294104
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 0.10241794484859845
+    },
+    "barn-1536": {
+      "amd": {
+        "sha256": "8cb7565946f757831ee95d1e0f2d38e18bcf833398b3a702e92608ea8fb96c50",
+        "faces": 287790,
+        "area": 2.2100618393063454,
+        "pieces": 85,
+        "main_share": 0.9886757705271205
+      },
+      "nvidia": {
+        "sha256": "ea97b28d297a5a5fc0b18cda3fc8a801cfbc09d6afe2bb868316307a2e6a8ce2",
+        "faces": 301941,
+        "area": 4.081843526105288,
+        "pieces": 2,
+        "main_share": 0.999980128568164
+      },
+      "reference": "barn-1536",
+      "surface_distance": {
+        "mean": 0.0012448518230776826,
+        "p95": 0.003702331421640337,
+        "amd_to_nvidia": {
+          "mean": 0.0006735739490216997,
+          "p95": 0.002173594146151771
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0018161296971336658,
+          "p95": 0.004221338501539725
+        },
+        "amd_diagonal": 1.4024337575186028,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9994369803921571,
+            "mae_to_other": 0.0009937058823529378
+          },
+          "metallic": {
+            "mean": 3.009803921568628e-05,
+            "mae_to_other": 5.5431372549019607e-05
+          },
+          "roughness": {
+            "mean": 0.780417529411765,
+            "mae_to_other": 0.050544294117646986
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9993816274509804,
+            "mae_to_other": 0.000999725490196075
+          },
+          "metallic": {
+            "mean": 2.494117647058824e-05,
+            "mae_to_other": 8.76470588235294e-05
+          },
+          "roughness": {
+            "mean": 0.8308948235294119,
+            "mae_to_other": 0.05045729411764698
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": -45.85628221238831
+    },
+    "bunker-1536": {
+      "amd": {
+        "sha256": "ee47ac4007cc1661b36039ebdca84a8047ddc28fe0989635bab9ecaef9dac955",
+        "faces": 300422,
+        "area": 2.1652437063691132,
+        "pieces": 217,
+        "main_share": 0.939198860269887
+      },
+      "nvidia": {
+        "sha256": "89bd6d6344e440a267dec1b515f8dd6c4796d103f46ce8931c38ef347a149ee2",
+        "faces": 299918,
+        "area": 2.1029568827733405,
+        "pieces": 178,
+        "main_share": 0.9665141805426817
+      },
+      "reference": "bunker-1536",
+      "surface_distance": {
+        "mean": 0.0011729582766855464,
+        "p95": 0.00391583339292943,
+        "amd_to_nvidia": {
+          "mean": 0.0011954762914845938,
+          "p95": 0.003914832829553416
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0011504402618864986,
+          "p95": 0.003917109764780319
+        },
+        "amd_diagonal": 1.3767130947125117,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9993118627450979,
+            "mae_to_other": 0.0010848431372548983
+          },
+          "metallic": {
+            "mean": 0.0005472549019607844,
+            "mae_to_other": 0.003351039215686276
+          },
+          "roughness": {
+            "mean": 0.9810551960784313,
+            "mae_to_other": 0.018914137254902007
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9993290196078429,
+            "mae_to_other": 0.001082156862745094
+          },
+          "metallic": {
+            "mean": 0.003889274509803921,
+            "mae_to_other": 0.0033427647058823532
+          },
+          "roughness": {
+            "mean": 0.9999670784313724,
+            "mae_to_other": 0.01889401960784318
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 2.9618687908441688
+    },
+    "heavy-1536": {
+      "amd": {
+        "sha256": "f00dbc56f22785b8df45633f92a0aeb3ad3bdccb784a974c0bc94c588522ae01",
+        "faces": 300967,
+        "area": 0.6932923203420109,
+        "pieces": 87,
+        "main_share": 0.9772632880016746
+      },
+      "nvidia": {
+        "sha256": "8ab02c324f644d51d854edabf0264472ad9070fdbe9581b95e635c8d9998bc1f",
+        "faces": 291885,
+        "area": 0.6625696935417937,
+        "pieces": 59,
+        "main_share": 0.9651095465679976
+      },
+      "reference": "heavy-1536",
+      "surface_distance": {
+        "mean": 0.0020215764063019467,
+        "p95": 0.0064255479551613695,
+        "amd_to_nvidia": {
+          "mean": 0.002104004099780553,
+          "p95": 0.0067771099396864345
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0019391487128233404,
+          "p95": 0.006016166001624139
+        },
+        "amd_diagonal": 1.2870041382754167,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9968681960784312,
+            "mae_to_other": 0.0013759215686274463
+          },
+          "metallic": {
+            "mean": 0.9769917450980388,
+            "mae_to_other": 0.0191108823529412
+          },
+          "roughness": {
+            "mean": 0.46115770588235294,
+            "mae_to_other": 0.013648215686274513
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9968917843137254,
+            "mae_to_other": 0.0013082941176470544
+          },
+          "metallic": {
+            "mean": 0.9959875882352941,
+            "mae_to_other": 0.019860980392156884
+          },
+          "roughness": {
+            "mean": 0.45497388235294134,
+            "mae_to_other": 0.013614156862745103
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 4.6368898396164315
+    },
+    "silos-1536": {
+      "amd": {
+        "sha256": "6535d11a8a0b23d09dfaa3a18bcb57445bcd43c10745ffb1d739f47a23abdf39",
+        "faces": 301514,
+        "area": 2.4842191217315004,
+        "pieces": 59,
+        "main_share": 0.9909655936374431
+      },
+      "nvidia": {
+        "sha256": "18381958342ed3abe4eb182db68d35a51a6d1304c1c39f3b5b770617e3160b1d",
+        "faces": 299705,
+        "area": 2.4803472974493577,
+        "pieces": 10,
+        "main_share": 0.9993693798902253
+      },
+      "reference": "silos-1536",
+      "surface_distance": {
+        "mean": 0.0011275834744952791,
+        "p95": 0.0034144291783590373,
+        "amd_to_nvidia": {
+          "mean": 0.0010955895319189868,
+          "p95": 0.0033519170904754434
+        },
+        "nvidia_to_amd": {
+          "mean": 0.001159577417071572,
+          "p95": 0.003490473909855631
+        },
+        "amd_diagonal": 1.428596802895755,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9994153137254903,
+            "mae_to_other": 0.0009085882352941144
+          },
+          "metallic": {
+            "mean": 2.4803921568627453e-05,
+            "mae_to_other": 4.823529411764707e-05
+          },
+          "roughness": {
+            "mean": 0.8823629215686278,
+            "mae_to_other": 0.003856490196078418
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9995027058823528,
+            "mae_to_other": 0.0009088039215686244
+          },
+          "metallic": {
+            "mean": 2.0745098039215688e-05,
+            "mae_to_other": 4.2627450980392154e-05
+          },
+          "roughness": {
+            "mean": 0.886198941176471,
+            "mae_to_other": 0.0038492352941176334
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 0.15610008671465003
+    },
+    "barn-hi3d": {
+      "amd": {
+        "sha256": "4ea73233ee67b7f7fbfaa544a71ccc85d81528d24036dc4a16441ac15d6b9c65",
+        "faces": 298320,
+        "area": 2.152453567592003,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "nvidia": {
+        "sha256": "93739b68383f945995b7520a94eece70a466833d7f6bd2d9d3399de248792736",
+        "faces": 299354,
+        "area": 2.1513088763906008,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "reference": "barn-hi3d",
+      "surface_distance": {
+        "mean": 0.0007710397478851505,
+        "p95": 0.002427386941168217,
+        "amd_to_nvidia": {
+          "mean": 0.0007721209204379204,
+          "p95": 0.002430936677727097
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0007699585753323804,
+          "p95": 0.002424556487795031
+        },
+        "amd_diagonal": 1.4288190757793866,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9990324509803923,
+            "mae_to_other": 0.0012517254901960742
+          },
+          "metallic": {
+            "mean": 0.0038618431372549025,
+            "mae_to_other": 0.00014568627450980387
+          },
+          "roughness": {
+            "mean": 0.9999313137254902,
+            "mae_to_other": 0.00014815686274509757
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9993134117647057,
+            "mae_to_other": 0.0012504509803921524
+          },
+          "metallic": {
+            "mean": 0.0038403137254901963,
+            "mae_to_other": 0.00014929411764705875
+          },
+          "roughness": {
+            "mean": 0.9999182941176472,
+            "mae_to_other": 0.0001511372549019603
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 0.05320905863237524
+    },
+    "bunker-hi3d": {
+      "amd": {
+        "sha256": "8c7850353a50b024e4ae484ab51bd77b8cca605efc6cd8c97f82734a05ea8975",
+        "faces": 291226,
+        "area": 2.1485807976041658,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "nvidia": {
+        "sha256": "409542aa8c77871560f08d72f1313b4f1fb91865cb71682007d73e0c2c09c591",
+        "faces": 289338,
+        "area": 2.1290637468479288,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "reference": "bunker-hi3d",
+      "surface_distance": {
+        "mean": 0.0009540738924160548,
+        "p95": 0.0029379581492767364,
+        "amd_to_nvidia": {
+          "mean": 0.0009596638890134385,
+          "p95": 0.0029714915750598666
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0009484838958186714,
+          "p95": 0.002905686867792603
+        },
+        "amd_diagonal": 1.3912064022455397,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.5399975098039215,
+            "mae_to_other": 0.1734265882352942
+          },
+          "metallic": {
+            "mean": 0.0037910588235294113,
+            "mae_to_other": 0.0005363725490196077
+          },
+          "roughness": {
+            "mean": 0.9998696274509802,
+            "mae_to_other": 0.0004289019607843121
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.5065863137254902,
+            "mae_to_other": 0.1728387843137255
+          },
+          "metallic": {
+            "mean": 0.0034667647058823532,
+            "mae_to_other": 0.0005354509803921569
+          },
+          "roughness": {
+            "mean": 0.9996526078431374,
+            "mae_to_other": 0.000431117647058822
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 0.9166964016522172
+    },
+    "heavy-hi3d": {
+      "amd": {
+        "sha256": "903091e7eeb6f4ad4cda29642391b5dd33d01a13bb1ef6d1f93f572078abb8ff",
+        "faces": 291388,
+        "area": 0.9208603755126872,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "nvidia": {
+        "sha256": "1cda03474d618a8942c790f02f26d431aacd5afa10acf6829a88ce9939b8f275",
+        "faces": 294328,
+        "area": 0.9069736411446555,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "reference": "heavy-hi3d",
+      "surface_distance": {
+        "mean": 0.0029588154010130535,
+        "p95": 0.007083559274871935,
+        "amd_to_nvidia": {
+          "mean": 0.0029729991688896215,
+          "p95": 0.007076096960089696
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0029446316331364834,
+          "p95": 0.0070921565048214265
+        },
+        "amd_diagonal": 1.3179583717539232,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9978587254901959,
+            "mae_to_other": 0.001948156862745091
+          },
+          "metallic": {
+            "mean": 0.22765839215686276,
+            "mae_to_other": 0.03877482352941176
+          },
+          "roughness": {
+            "mean": 0.36956596078431364,
+            "mae_to_other": 0.01118049019607843
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9976611568627451,
+            "mae_to_other": 0.0019659607843137182
+          },
+          "metallic": {
+            "mean": 0.2536381176470588,
+            "mae_to_other": 0.03926701960784314
+          },
+          "roughness": {
+            "mean": 0.36971217647058824,
+            "mae_to_other": 0.011253019607843138
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 1.531106719982045
+    },
+    "silos-hi3d": {
+      "amd": {
+        "sha256": "6fc9c6002ee5e82383fe575695d28f44f3e095856c05b1cb6cbbeccaa0335117",
+        "faces": 294076,
+        "area": 2.677639174764264,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "nvidia": {
+        "sha256": "ee70bd642d39ecd56b8a0342766e89d36e07edf3e86e1fb4b4efdf7b1a143700",
+        "faces": 289260,
+        "area": 2.69372848506758,
+        "pieces": 2,
+        "main_share": 0.999350065684851
+      },
+      "reference": "silos-hi3d",
+      "surface_distance": {
+        "mean": 0.0010505697419494271,
+        "p95": 0.002994354645180711,
+        "amd_to_nvidia": {
+          "mean": 0.0010448420151666401,
+          "p95": 0.0029633421184244836
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0010562974687322144,
+          "p95": 0.00302105700070459
+        },
+        "amd_diagonal": 1.4293054827911513,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9993396862745095,
+            "mae_to_other": 0.0010410196078431335
+          },
+          "metallic": {
+            "mean": 0.0038077058823529405,
+            "mae_to_other": 0.00017990196078431373
+          },
+          "roughness": {
+            "mean": 0.9999203725490197,
+            "mae_to_other": 0.00014343137254901916
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9993459803921569,
+            "mae_to_other": 0.0010342352941176435
+          },
+          "metallic": {
+            "mean": 0.003856254901960785,
+            "mae_to_other": 0.00018672549019607842
+          },
+          "roughness": {
+            "mean": 0.9999327843137255,
+            "mae_to_other": 0.00014176470588235247
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": -0.5972877516240205
+    },
+    "heavy-hi3d-warm": {
+      "amd": {
+        "sha256": "743dd9f343e2469978ccab08062884a058ac6aa93091e8f8d712b2e159934724",
+        "faces": 291444,
+        "area": 0.9208160959019281,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "nvidia": {
+        "sha256": "556ea2b2c67297eb25bf38acd6fdb00a0aa7459bdff9971bbf4a3123d91c62fd",
+        "faces": 294904,
+        "area": 0.906985767736629,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "reference": "heavy-hi3d-warm",
+      "surface_distance": {
+        "mean": 0.0029656648500555913,
+        "p95": 0.007088954296448919,
+        "amd_to_nvidia": {
+          "mean": 0.002986301220302863,
+          "p95": 0.007088427775680869
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0029450284798083174,
+          "p95": 0.007088960404786243
+        },
+        "amd_diagonal": 1.318128298062177,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9976497254901961,
+            "mae_to_other": 0.0019125098039215619
+          },
+          "metallic": {
+            "mean": 0.21201462745098043,
+            "mae_to_other": 0.01652411764705882
+          },
+          "roughness": {
+            "mean": 0.3736374509803922,
+            "mae_to_other": 0.016097058823529416
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9977514313725488,
+            "mae_to_other": 0.0019369019607843063
+          },
+          "metallic": {
+            "mean": 0.20547960784313732,
+            "mae_to_other": 0.016826470588235297
+          },
+          "roughness": {
+            "mean": 0.36288311764705866,
+            "mae_to_other": 0.01629154901960785
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 1.5248671652051016
+    },
+    "barn-hi3d-int8": {
+      "amd": {
+        "sha256": "6f989cd41c1136df424d2ab0a57ec535fa9fac5ea855603c119fe58dc5b79be9",
+        "faces": 297480,
+        "area": 2.1527601580605435,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "nvidia": {
+        "sha256": "93739b68383f945995b7520a94eece70a466833d7f6bd2d9d3399de248792736",
+        "faces": 299354,
+        "area": 2.1513088763906008,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "reference": "barn-hi3d",
+      "surface_distance": {
+        "mean": 0.0007417560080663558,
+        "p95": 0.0023460155770334223,
+        "amd_to_nvidia": {
+          "mean": 0.0007443989391479309,
+          "p95": 0.0023472890081599022
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0007391130769847806,
+          "p95": 0.002345337706510636
+        },
+        "amd_diagonal": 1.4299134377492388,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9992633137254902,
+            "mae_to_other": 0.0011194705882352901
+          },
+          "metallic": {
+            "mean": 0.0038410000000000007,
+            "mae_to_other": 0.00016701960784313715
+          },
+          "roughness": {
+            "mean": 0.999894980392157,
+            "mae_to_other": 0.00017568627450980336
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9993134117647057,
+            "mae_to_other": 0.0011018627450980355
+          },
+          "metallic": {
+            "mean": 0.0038403137254901963,
+            "mae_to_other": 0.00016896078431372544
+          },
+          "roughness": {
+            "mean": 0.9999182941176472,
+            "mae_to_other": 0.0001664117647058818
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 0.06746040449465696
+    },
+    "heavy-hi3d-fused": {
+      "amd": {
+        "sha256": "6d15d759674ebf935846e0f072c4064ed413a00fc73d0772d8ef74bd2fccfc3d",
+        "faces": 295122,
+        "area": 0.9249195809140951,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "nvidia": {
+        "sha256": "1cda03474d618a8942c790f02f26d431aacd5afa10acf6829a88ce9939b8f275",
+        "faces": 294328,
+        "area": 0.9069736411446555,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "reference": "heavy-hi3d",
+      "surface_distance": {
+        "mean": 0.0029614936368617534,
+        "p95": 0.007013705872641168,
+        "amd_to_nvidia": {
+          "mean": 0.002992640907102735,
+          "p95": 0.007075277804858878
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0029303463666207727,
+          "p95": 0.006942013055854295
+        },
+        "amd_diagonal": 1.3183722181481705,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9976873137254906,
+            "mae_to_other": 0.0019089607843137187
+          },
+          "metallic": {
+            "mean": 0.40111437254901966,
+            "mae_to_other": 0.14687317647058823
+          },
+          "roughness": {
+            "mean": 0.3671785294117646,
+            "mae_to_other": 0.007863098039215689
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9976611568627451,
+            "mae_to_other": 0.0019279803921568566
+          },
+          "metallic": {
+            "mean": 0.2536381176470588,
+            "mae_to_other": 0.14746205882352942
+          },
+          "roughness": {
+            "mean": 0.36971217647058824,
+            "mae_to_other": 0.007765666666666668
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 1.978661667255377
+    },
+    "heavy-hi3d-int8": {
+      "amd": {
+        "sha256": "271345d8d30dc9f396f5a3c64fa848c01321f69a764a0a401ee48618fc997055",
+        "faces": 299642,
+        "area": 0.9286136858135288,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "nvidia": {
+        "sha256": "1cda03474d618a8942c790f02f26d431aacd5afa10acf6829a88ce9939b8f275",
+        "faces": 294328,
+        "area": 0.9069736411446555,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "reference": "heavy-hi3d",
+      "surface_distance": {
+        "mean": 0.0029810099207381456,
+        "p95": 0.006956808220518856,
+        "amd_to_nvidia": {
+          "mean": 0.003016242096982084,
+          "p95": 0.007033555225786666
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0029457777444942077,
+          "p95": 0.006877302933279962
+        },
+        "amd_diagonal": 1.3187205628749938,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9976863725490197,
+            "mae_to_other": 0.0018758235294117583
+          },
+          "metallic": {
+            "mean": 0.31694852941176466,
+            "mae_to_other": 0.06328737254901959
+          },
+          "roughness": {
+            "mean": 0.393994411764706,
+            "mae_to_other": 0.029276156862745085
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9976611568627451,
+            "mae_to_other": 0.0019009607843137192
+          },
+          "metallic": {
+            "mean": 0.2536381176470588,
+            "mae_to_other": 0.06427898039215688
+          },
+          "roughness": {
+            "mean": 0.36971217647058824,
+            "mae_to_other": 0.02974723529411764
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 2.3859618060743326
+    },
+    "heavy-hi3d-prof": {
+      "amd": {
+        "sha256": "b55d49a88d53046625a88902270a9b35f33e73a6641333b5da8e1f2501de8df4",
+        "faces": 290652,
+        "area": 0.9208275190899711,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "nvidia": {
+        "sha256": "1cda03474d618a8942c790f02f26d431aacd5afa10acf6829a88ce9939b8f275",
+        "faces": 294328,
+        "area": 0.9069736411446555,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "reference": "heavy-hi3d",
+      "surface_distance": {
+        "mean": 0.0029631343629657964,
+        "p95": 0.007085534481322854,
+        "amd_to_nvidia": {
+          "mean": 0.0029820493178988943,
+          "p95": 0.007080892313911595
+        },
+        "nvidia_to_amd": {
+          "mean": 0.002944219408032699,
+          "p95": 0.007093068212127384
+        },
+        "amd_diagonal": 1.3181556140937691,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9979483725490196,
+            "mae_to_other": 0.0019370588235294048
+          },
+          "metallic": {
+            "mean": 0.3043121764705882,
+            "mae_to_other": 0.05370205882352941
+          },
+          "roughness": {
+            "mean": 0.36158654901960785,
+            "mae_to_other": 0.01989898039215686
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9976611568627451,
+            "mae_to_other": 0.001970039215686268
+          },
+          "metallic": {
+            "mean": 0.2536381176470588,
+            "mae_to_other": 0.0536946862745098
+          },
+          "roughness": {
+            "mean": 0.36971217647058824,
+            "mae_to_other": 0.019980098039215688
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 1.5274840763653375
+    },
+    "heavy-hi3d-prof2": {
+      "amd": {
+        "sha256": "1c01f981fc477e8829e30790ff08243551a19c32a5eb874be7e91b812d76bde7",
+        "faces": 290964,
+        "area": 0.9208282251165159,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "nvidia": {
+        "sha256": "1cda03474d618a8942c790f02f26d431aacd5afa10acf6829a88ce9939b8f275",
+        "faces": 294328,
+        "area": 0.9069736411446555,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "reference": "heavy-hi3d",
+      "surface_distance": {
+        "mean": 0.0029639695697658516,
+        "p95": 0.0070878301866177705,
+        "amd_to_nvidia": {
+          "mean": 0.002983788899938364,
+          "p95": 0.0070846269222333514
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0029441502395933373,
+          "p95": 0.007090406988016468
+        },
+        "amd_diagonal": 1.3181849729675017,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.997394705882353,
+            "mae_to_other": 0.0018495294117646993
+          },
+          "metallic": {
+            "mean": 0.29848843137254893,
+            "mae_to_other": 0.04538943137254903
+          },
+          "roughness": {
+            "mean": 0.3788766666666667,
+            "mae_to_other": 0.012274705882352938
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9976611568627451,
+            "mae_to_other": 0.0018798235294117582
+          },
+          "metallic": {
+            "mean": 0.2536381176470588,
+            "mae_to_other": 0.045633568627450986
+          },
+          "roughness": {
+            "mean": 0.36971217647058824,
+            "mae_to_other": 0.01234350980392156
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 1.527561920584053
+    },
+    "attn-barn-after-KvAtN2": {
+      "amd": {
+        "sha256": "aa2a335919ef4d31cdccb5eba29501c21226c83ba0f5e459dfb5275e4150c602",
+        "faces": 298318,
+        "area": 2.136088628900832,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "nvidia": {
+        "sha256": "93739b68383f945995b7520a94eece70a466833d7f6bd2d9d3399de248792736",
+        "faces": 299354,
+        "area": 2.1513088763906008,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "reference": "barn-hi3d",
+      "surface_distance": {
+        "mean": 0.0010817144416077813,
+        "p95": 0.002825970283027131,
+        "amd_to_nvidia": {
+          "mean": 0.0010762738939432443,
+          "p95": 0.002809976182812209
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0010871549892723191,
+          "p95": 0.0028422819895474604
+        },
+        "amd_diagonal": 1.4243445992779695,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9992615882352943,
+            "mae_to_other": 0.001127764705882349
+          },
+          "metallic": {
+            "mean": 0.0038598627450980388,
+            "mae_to_other": 0.0001442549019607843
+          },
+          "roughness": {
+            "mean": 0.9999199411764707,
+            "mae_to_other": 0.00014594117647058778
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9993134117647057,
+            "mae_to_other": 0.0011508823529411726
+          },
+          "metallic": {
+            "mean": 0.0038403137254901963,
+            "mae_to_other": 0.00015662745098039209
+          },
+          "roughness": {
+            "mean": 0.9999182941176472,
+            "mae_to_other": 0.00017411764705882305
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": -0.7074877836838134
+    },
+    "attn-barn-before-oWGlK3": {
+      "amd": {
+        "sha256": "fb855270df75209a673af890bbdb8b6c98a18edcb5c4b6e361faec3ad92a88e8",
+        "faces": 297998,
+        "area": 2.152603109496648,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "nvidia": {
+        "sha256": "93739b68383f945995b7520a94eece70a466833d7f6bd2d9d3399de248792736",
+        "faces": 299354,
+        "area": 2.1513088763906008,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "reference": "barn-hi3d",
+      "surface_distance": {
+        "mean": 0.0007409728828682039,
+        "p95": 0.0023483222786744827,
+        "amd_to_nvidia": {
+          "mean": 0.000743116441071101,
+          "p95": 0.0023510031862312617
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0007388293246653069,
+          "p95": 0.00234583921597123
+        },
+        "amd_diagonal": 1.4298940222325818,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9992769215686275,
+            "mae_to_other": 0.0011139019607843098
+          },
+          "metallic": {
+            "mean": 0.003828215686274511,
+            "mae_to_other": 0.00018205882352941176
+          },
+          "roughness": {
+            "mean": 0.9999125098039215,
+            "mae_to_other": 0.00016472549019607785
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9993134117647057,
+            "mae_to_other": 0.0011084509803921529
+          },
+          "metallic": {
+            "mean": 0.0038403137254901963,
+            "mae_to_other": 0.000176235294117647
+          },
+          "roughness": {
+            "mean": 0.9999182941176472,
+            "mae_to_other": 0.00015876470588235242
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 0.06016026430470944
+    },
+    "attn-drone-after-16P6tY": {
+      "amd": {
+        "sha256": "ab8a8346143c4c558872ac5b59b5872a6369fb22d4b8787082638054935392ff",
+        "faces": 293800,
+        "area": 0.9249448312308832,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "nvidia": {
+        "sha256": "1cda03474d618a8942c790f02f26d431aacd5afa10acf6829a88ce9939b8f275",
+        "faces": 294328,
+        "area": 0.9069736411446555,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "reference": "heavy-hi3d",
+      "surface_distance": {
+        "mean": 0.0029468444288330985,
+        "p95": 0.0069996333302206,
+        "amd_to_nvidia": {
+          "mean": 0.002975867838729274,
+          "p95": 0.007036217750842423
+        },
+        "nvidia_to_amd": {
+          "mean": 0.002917821018936922,
+          "p95": 0.006964495737343302
+        },
+        "amd_diagonal": 1.315989993588843,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9979375098039216,
+            "mae_to_other": 0.0019028823529411698
+          },
+          "metallic": {
+            "mean": 0.3220779215686274,
+            "mae_to_other": 0.0749596862745098
+          },
+          "roughness": {
+            "mean": 0.374592725490196,
+            "mae_to_other": 0.009371980392156856
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9976611568627451,
+            "mae_to_other": 0.001930196078431366
+          },
+          "metallic": {
+            "mean": 0.2536381176470588,
+            "mae_to_other": 0.07633256862745098
+          },
+          "roughness": {
+            "mean": 0.36971217647058824,
+            "mae_to_other": 0.009548921568627444
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 1.9814456860672403
+    },
+    "attn-drone-before-HD1xMK": {
+      "amd": {
+        "sha256": "94c3751e70022396452856f37f6077b09f1b59fa18ac7709beb641315bc75093",
+        "faces": 294990,
+        "area": 0.9205685896539214,
+        "pieces": 2,
+        "main_share": 0.9976473778772161
+      },
+      "nvidia": {
+        "sha256": "1cda03474d618a8942c790f02f26d431aacd5afa10acf6829a88ce9939b8f275",
+        "faces": 294328,
+        "area": 0.9069736411446555,
+        "pieces": 1,
+        "main_share": 1.0
+      },
+      "reference": "heavy-hi3d",
+      "surface_distance": {
+        "mean": 0.0029545544996630365,
+        "p95": 0.0069478053211899276,
+        "amd_to_nvidia": {
+          "mean": 0.0029730708343642413,
+          "p95": 0.006935840759356791
+        },
+        "nvidia_to_amd": {
+          "mean": 0.0029360381649618326,
+          "p95": 0.0069615984849707045
+        },
+        "amd_diagonal": 1.3142434011923934,
+        "samples_per_side": 200000,
+        "seed": 42
+      },
+      "materials": {
+        "amd": {
+          "alpha": {
+            "mean": 0.9980483921568624,
+            "mae_to_other": 0.0019890980392156792
+          },
+          "metallic": {
+            "mean": 0.2840243137254901,
+            "mae_to_other": 0.04817349019607844
+          },
+          "roughness": {
+            "mean": 0.35888637254901967,
+            "mae_to_other": 0.025942705882352937
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        },
+        "nvidia": {
+          "alpha": {
+            "mean": 0.9976611568627451,
+            "mae_to_other": 0.0019999215686274437
+          },
+          "metallic": {
+            "mean": 0.2536381176470588,
+            "mae_to_other": 0.049028588235294115
+          },
+          "roughness": {
+            "mean": 0.36971217647058824,
+            "mae_to_other": 0.02552468627450981
+          },
+          "alpha_mode": "OPAQUE",
+          "alpha_cutoff": 0.5
+        }
+      },
+      "area_change_percent": 1.4989353485629797
+    }
+  },
+  "metric_source_sha256": "b9b59840c72a69be5a6bf27d36d1bee2497d26e60fcc0e385b7a216a05456c96"
+}

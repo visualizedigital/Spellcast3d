@@ -1,0 +1,675 @@
+{
+  "run": "verify.aLnKbM",
+  "arch": "gfx1201",
+  "hi3d_revision": "712829ce708624faec22715d43990839996317f9",
+  "executed_source_sha256": {
+    "sparc3d/models/autoencoders/streamed.py": "fd232dbf05d3ea15cb15e62f124fd1ff5c2a42cda4328a3015d79c69f6ae32d1",
+    "sparc3d/ops/sparse_backend.py": "97b7717c946a2a22f045f06082d8c6513f97ffa1949d8106f466ca3b42f93398",
+    "sparc3d/ops/triton/row_product.py": "fa45d7bbea6ac6ceeb9e0774fe41aa9a5a91724111b382dd5281270c1c105ae8",
+    "sparc3d/nn/fused.py": "fa234f355aa8c4ae2f65e4b86313848c42d0df4301f3d14cdda2276d35beeed6",
+    "sparc3d/nn/sparse/attention/backend.py": "7ac0c83c066f543891ba162a97b56f8c071c19a3ba3c32ab872a9219e13e26f5"
+  },
+  "verification_driver_revision": "8f49328f889003ea33075079c88caa9aed33345e",
+  "exit_codes": {
+    "products": 0,
+    "replay": 0,
+    "drone": 0
+  },
+  "products": {
+    "passed": true,
+    "controls": [
+      {
+        "row": 1972488,
+        "channel": 102,
+        "offset": 13,
+        "blas": {
+          "slots": [
+            6408,
+            8050
+          ],
+          "product_bits": [
+            1052497912,
+            1052497913
+          ],
+          "different": true,
+          "reproduces_both": true,
+          "different_channels": 111,
+          "max_abs_vs_fp64": 3.7430213595257555e-07,
+          "within_roundoff_bound": true
+        },
+        "fixed": {
+          "slots": [
+            6408,
+            8050
+          ],
+          "product_bits": [
+            1052497912,
+            1052497912
+          ],
+          "different": false,
+          "reproduces_both": false,
+          "different_channels": 0,
+          "max_abs_vs_fp64": 3.655922569123504e-07,
+          "within_roundoff_bound": true
+        }
+      },
+      {
+        "row": 1988873,
+        "channel": 46,
+        "offset": 13,
+        "blas": {
+          "slots": [
+            22793,
+            24435
+          ],
+          "product_bits": [
+            3172223295,
+            3172223326
+          ],
+          "different": true,
+          "reproduces_both": true,
+          "different_channels": 114,
+          "max_abs_vs_fp64": 3.9613610880451233e-07,
+          "within_roundoff_bound": true
+        },
+        "fixed": {
+          "slots": [
+            22793,
+            24435
+          ],
+          "product_bits": [
+            3172223295,
+            3172223295
+          ],
+          "different": false,
+          "reproduces_both": false,
+          "different_channels": 0,
+          "max_abs_vs_fp64": 3.9613610880451233e-07,
+          "within_roundoff_bound": true
+        }
+      },
+      {
+        "row": 2005246,
+        "channel": 125,
+        "offset": 3,
+        "blas": {
+          "slots": [
+            53992,
+            21051
+          ],
+          "product_bits": [
+            3182306825,
+            3182306828
+          ],
+          "different": true,
+          "reproduces_both": true,
+          "different_channels": 116,
+          "max_abs_vs_fp64": 2.733502828533574e-07,
+          "within_roundoff_bound": true
+        },
+        "fixed": {
+          "slots": [
+            53992,
+            21051
+          ],
+          "product_bits": [
+            3182306828,
+            3182306828
+          ],
+          "different": false,
+          "reproduces_both": false,
+          "different_channels": 0,
+          "max_abs_vs_fp64": 2.3532965087724733e-07,
+          "within_roundoff_bound": true
+        }
+      },
+      {
+        "row": 2021638,
+        "channel": 100,
+        "offset": 13,
+        "blas": {
+          "slots": [
+            55558,
+            57200
+          ],
+          "product_bits": [
+            1068674223,
+            1068674226
+          ],
+          "different": true,
+          "reproduces_both": true,
+          "different_channels": 109,
+          "max_abs_vs_fp64": 7.667400563349247e-07,
+          "within_roundoff_bound": true
+        },
+        "fixed": {
+          "slots": [
+            55558,
+            57200
+          ],
+          "product_bits": [
+            1068674223,
+            1068674223
+          ],
+          "different": false,
+          "reproduces_both": false,
+          "different_channels": 0,
+          "max_abs_vs_fp64": 5.415717296841649e-07,
+          "within_roundoff_bound": true
+        }
+      },
+      {
+        "row": 2038017,
+        "channel": 59,
+        "offset": 13,
+        "blas": {
+          "slots": [
+            6401,
+            8043
+          ],
+          "product_bits": [
+            3196937008,
+            3196937011
+          ],
+          "different": true,
+          "reproduces_both": true,
+          "different_channels": 113,
+          "max_abs_vs_fp64": 4.0670895540273477e-07,
+          "within_roundoff_bound": true
+        },
+        "fixed": {
+          "slots": [
+            6401,
+            8043
+          ],
+          "product_bits": [
+            3196937008,
+            3196937008
+          ],
+          "different": false,
+          "reproduces_both": false,
+          "different_channels": 0,
+          "max_abs_vs_fp64": 2.749793139855683e-07,
+          "within_roundoff_bound": true
+        }
+      },
+      {
+        "row": 2054416,
+        "channel": 117,
+        "offset": 13,
+        "blas": {
+          "slots": [
+            22800,
+            24442
+          ],
+          "product_bits": [
+            3194014251,
+            3194014247
+          ],
+          "different": true,
+          "reproduces_both": true,
+          "different_channels": 110,
+          "max_abs_vs_fp64": 8.126558341814416e-07,
+          "within_roundoff_bound": true
+        },
+        "fixed": {
+          "slots": [
+            22800,
+            24442
+          ],
+          "product_bits": [
+            3194014251,
+            3194014251
+          ],
+          "different": false,
+          "reproduces_both": false,
+          "different_channels": 0,
+          "max_abs_vs_fp64": 4.0959218949865317e-07,
+          "within_roundoff_bound": true
+        }
+      }
+    ],
+    "timings": {
+      "128": {
+        "samples_ms": {
+          "blas": [
+            0.22500720024108886,
+            0.2187030076980591,
+            0.20070240497589112,
+            0.16800520420074463,
+            0.22417519092559815,
+            0.18091779947280884,
+            0.1756775975227356
+          ],
+          "fixed": [
+            0.9595986366271972,
+            0.9314215660095215,
+            0.8909164428710937,
+            0.8007453918457031,
+            0.8050175666809082,
+            0.8053855895996094,
+            0.792385196685791
+          ]
+        },
+        "median_ms": {
+          "blas": 0.20070240497589112,
+          "fixed": 0.8053855895996094
+        },
+        "fixed_over_blas": 4.012834772440093
+      },
+      "40": {
+        "samples_ms": {
+          "blas": [
+            0.16252800226211547,
+            0.12952640056610107,
+            0.13213460445404052,
+            0.14132699966430665,
+            0.12640620470046998,
+            0.12324600219726563,
+            0.13488659858703614
+          ],
+          "fixed": [
+            0.4890880107879639,
+            0.4759354114532471,
+            0.4771756172180176,
+            0.4739672183990479,
+            0.4815035820007324,
+            0.4744711875915527,
+            0.479887580871582
+          ]
+        },
+        "median_ms": {
+          "blas": 0.13213460445404052,
+          "fixed": 0.4771756172180176
+        },
+        "fixed_over_blas": 3.6112842596353354
+      }
+    },
+    "timed_rows": 65536
+  },
+  "raw_sha256": {
+    "fix-hi3d/verify.aLnKbM/status.json": "e542ff2e8a9773fedf833986bb90080e43a19f57481307902d98f04e4f9e6cb7",
+    "fix-hi3d/verify.aLnKbM/products.json": "b5b668602bf534101240ec2afd72617474d544a65c776670d38d38c2e6736d7c"
+  },
+  "replay": {
+    "same_latent": true,
+    "budgets_mib": [
+      12288,
+      8192
+    ],
+    "large_calls": [
+      13,
+      22
+    ],
+    "different_large_windows": true,
+    "coords": {
+      "shapes": [
+        [
+          6602160,
+          3
+        ],
+        [
+          6602160,
+          3
+        ]
+      ],
+      "dtypes": [
+        "int32",
+        "int32"
+      ],
+      "different_elements": 0,
+      "nonfinite_pairs": 0
+    },
+    "matrix": {
+      "shapes": [
+        [
+          4,
+          4
+        ],
+        [
+          4,
+          4
+        ]
+      ],
+      "dtypes": [
+        "float32",
+        "float32"
+      ],
+      "different_elements": 0,
+      "nonfinite_pairs": 0
+    },
+    "values": {
+      "shapes": [
+        [
+          6602160,
+          40
+        ],
+        [
+          6602160,
+          40
+        ]
+      ],
+      "dtypes": [
+        "float32",
+        "float32"
+      ],
+      "different_elements": 0,
+      "nonfinite_pairs": 0,
+      "max_finite_abs_error": 0.0,
+      "corner_logit_sign_changes": 0
+    },
+    "pass": true,
+    "projection_checks": [
+      {
+        "rows": 3012186,
+        "channels": 128,
+        "different_elements": 0,
+        "max_abs": 0.0
+      },
+      {
+        "rows": 1978718,
+        "channels": 128,
+        "different_elements": 0,
+        "max_abs": 0.0
+      }
+    ],
+    "timings": [
+      {
+        "budget_mib": 12288,
+        "same_latent": true,
+        "same_windows": true,
+        "previous_large_s": 11.934000000000001,
+        "current_large_s": 14.794,
+        "previous_decode_s": 24.180650927999523,
+        "current_decode_s": 25.934319949999917
+      },
+      {
+        "budget_mib": 8192,
+        "same_latent": true,
+        "same_windows": true,
+        "previous_large_s": 11.321,
+        "current_large_s": 14.241,
+        "previous_decode_s": 22.23483712899906,
+        "current_decode_s": 25.453929698996944
+      }
+    ],
+    "decodes": {
+      "12288": {
+        "latent_sha256": "a0706f6d60e6e5d2ec50a0919d92f696e876eb181602bd6cd228fda3b29d5d76",
+        "latents": 100545,
+        "decoded": 6602160,
+        "arch": "gfx1201",
+        "torch": "2.11.0+rocm7.13.0a20260425",
+        "seconds": 25.934319949999917,
+        "host_store_mib": 0.0,
+        "large_windows": [
+          [
+            1536,
+            128,
+            128,
+            3603679
+          ],
+          [
+            1536,
+            128,
+            128,
+            3012186
+          ],
+          [
+            1536,
+            128,
+            128,
+            2961659
+          ],
+          [
+            1536,
+            128,
+            128,
+            2963823
+          ],
+          [
+            1536,
+            128,
+            128,
+            706306
+          ],
+          [
+            1536,
+            128,
+            128,
+            3137310
+          ],
+          [
+            1536,
+            128,
+            128,
+            3140120
+          ],
+          [
+            1536,
+            128,
+            128,
+            350706
+          ],
+          [
+            1536,
+            128,
+            128,
+            3137310
+          ],
+          [
+            1536,
+            128,
+            128,
+            3140120
+          ],
+          [
+            1536,
+            128,
+            128,
+            350706
+          ],
+          [
+            1536,
+            128,
+            40,
+            5181519
+          ],
+          [
+            1536,
+            128,
+            40,
+            1433947
+          ]
+        ],
+        "output_npy_sha256": {
+          "coords": "bc9824b8c48946d2f2fa99d2dfec8c283d5ae78e83431ce700e6731738cf9f97",
+          "matrix": "40d39286d03d62b1579d99a3925750779661575910560b0e7b8e1d8bcd1ec6db",
+          "values": "46dacff4e57c3ac2ce776cc0ace9f3f24b12c20c734125b6df99b06caeb1a80d"
+        }
+      },
+      "8192": {
+        "latent_sha256": "a0706f6d60e6e5d2ec50a0919d92f696e876eb181602bd6cd228fda3b29d5d76",
+        "latents": 100545,
+        "decoded": 6602160,
+        "arch": "gfx1201",
+        "torch": "2.11.0+rocm7.13.0a20260425",
+        "seconds": 25.453929698996944,
+        "host_store_mib": 0.0,
+        "large_windows": [
+          [
+            1536,
+            128,
+            128,
+            1980649
+          ],
+          [
+            1536,
+            128,
+            128,
+            1978718
+          ],
+          [
+            1536,
+            128,
+            128,
+            1974906
+          ],
+          [
+            1536,
+            128,
+            128,
+            714124
+          ],
+          [
+            1536,
+            128,
+            128,
+            1336729
+          ],
+          [
+            1536,
+            128,
+            128,
+            1339040
+          ],
+          [
+            1536,
+            128,
+            128,
+            1340141
+          ],
+          [
+            1536,
+            128,
+            128,
+            1341595
+          ],
+          [
+            1536,
+            128,
+            128,
+            1302226
+          ],
+          [
+            1536,
+            128,
+            128,
+            1513445
+          ],
+          [
+            1536,
+            128,
+            128,
+            1514184
+          ],
+          [
+            1536,
+            128,
+            128,
+            1515141
+          ],
+          [
+            1536,
+            128,
+            128,
+            1513636
+          ],
+          [
+            1536,
+            128,
+            128,
+            605174
+          ],
+          [
+            1536,
+            128,
+            128,
+            1513445
+          ],
+          [
+            1536,
+            128,
+            128,
+            1514184
+          ],
+          [
+            1536,
+            128,
+            128,
+            1515141
+          ],
+          [
+            1536,
+            128,
+            128,
+            1513636
+          ],
+          [
+            1536,
+            128,
+            128,
+            605174
+          ],
+          [
+            1536,
+            128,
+            40,
+            2692312
+          ],
+          [
+            1536,
+            128,
+            40,
+            2696094
+          ],
+          [
+            1536,
+            128,
+            40,
+            1242642
+          ]
+        ],
+        "output_npy_sha256": {
+          "coords": "bc9824b8c48946d2f2fa99d2dfec8c283d5ae78e83431ce700e6731738cf9f97",
+          "matrix": "40d39286d03d62b1579d99a3925750779661575910560b0e7b8e1d8bcd1ec6db",
+          "values": "46dacff4e57c3ac2ce776cc0ace9f3f24b12c20c734125b6df99b06caeb1a80d"
+        }
+      }
+    },
+    "raw_sha256": {
+      "fix-hi3d/replay.idFY6G/comparison.json": "5c9c2c102eba82c55addf7238cae09b182965c59365278e46708380784043eba",
+      "fix-hi3d/replay.idFY6G/12288/decode.json": "d672de3a3602102c872a1ea785871858a48c642cf9471b7c54defe214a2b7064",
+      "fix-hi3d/replay.idFY6G/8192/decode.json": "c733c9e69206afd683b2845f42ccc68463efe1ec61b0340e5b5ef4604382e19c"
+    }
+  },
+  "drone": {
+    "after": {
+      "item_s": 147.6,
+      "launcher_s": 172.1
+    },
+    "before": {
+      "item_s": 147.2,
+      "launcher_s": 173.7
+    },
+    "welded_components": 1,
+    "faces": 294420,
+    "source_sha256": "101fc402f84e5e1321cd81e086ad43996579e6b4e0f68761a363a67be745ef44",
+    "batch_state": "done",
+    "item_state": "done",
+    "seed": 42,
+    "resolution": 1536,
+    "vertices": 185195,
+    "faces_sha256": "f55596c196b84dc82be05b405987f4bcba04ffe968268b2180f5476cf1db76b2",
+    "vertices_sha256": "677be3ba1f8032a1f29d0142fe0454887ef457ba28e4ab2a52482f8897b95be3",
+    "glb": {
+      "bytes": 12710820,
+      "sha256": "88b46d8381694356b0e95fb03fe42e2a2555ec49216c22a15abc952930eccc51"
+    },
+    "raw_sha256": {
+      "fix-hi3d/drone.RcyX36/timing.json": "9bcd695df89cb5fe5613dd00059be970668ee9cca91e1b9b9dc4210b6a0fe6d3",
+      "fix-hi3d/drone.RcyX36/components.json": "356c58e31a1eab8432708f6d31639042b63f4fabf7e0b42b985ba1b1170a6990",
+      "fix-hi3d/drone.RcyX36/result.json": "41dc5b2e46b4062b6b453a8ade1c9fc8b43ea90db734e23d14f039bd34feebbf"
+    }
+  }
+}

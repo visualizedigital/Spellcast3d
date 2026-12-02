@@ -1,0 +1,91 @@
+{
+  "run": "calibration.TS1pxRLV",
+  "pixal3d_calibrator_revision": "2741796f8e49a7187c83fbddf33f619c290150f2",
+  "arch": "gfx1201",
+  "card": "AMD Radeon RX 9070 XT",
+  "version": 3,
+  "torch": "2.11.0+rocm7.13.0a20260425",
+  "hip": "7.13.26162",
+  "switches": {
+    "PIXAL3D_INT8": "on",
+    "PIXAL3D_FUSED": "rounded",
+    "PIXAL3D_HI3D_INT8_ATTN": "auto"
+  },
+  "cold": {
+    "status": 0,
+    "complete": true,
+    "cache_ready": true,
+    "seconds": 177.58,
+    "triton_hits": 0,
+    "triton_misses": 156,
+    "warmed": {
+      "int8_layers": {
+        "calls": 10
+      },
+      "fused": {
+        "calls": 22
+      },
+      "codes": {
+        "calls": 2
+      },
+      "rope": {
+        "calls": 2
+      },
+      "hi3d_int8": {
+        "calls": 6
+      },
+      "hi3d_fused": {
+        "calls": 12
+      },
+      "hi3d_attention": {
+        "calls": 4
+      },
+      "hi3d_voxelize": {
+        "calls": 5
+      }
+    },
+    "disabled": {},
+    "required_tiles": 64
+  },
+  "warm": {
+    "status": 0,
+    "complete": true,
+    "cache_ready": true,
+    "seconds": 9.03,
+    "triton_hits": 90,
+    "triton_misses": 0,
+    "warmed": {
+      "int8_layers": {
+        "calls": 10
+      },
+      "fused": {
+        "calls": 22
+      },
+      "codes": {
+        "calls": 2
+      },
+      "rope": {
+        "calls": 2
+      },
+      "hi3d_int8": {
+        "calls": 6
+      },
+      "hi3d_fused": {
+        "calls": 12
+      },
+      "hi3d_attention": {
+        "calls": 4
+      },
+      "hi3d_voxelize": {
+        "calls": 5
+      }
+    },
+    "disabled": {},
+    "required_tiles": 64
+  },
+  "raw_sha256": {
+    "fix-installer/calibration.TS1pxRLV/cold.json": "2d12766ec39e6c7fe261410349a0739b10cbdbd2f8d2b142e1ea82c4a5c8c82a",
+    "fix-installer/calibration.TS1pxRLV/warm.json": "c486e121ce93785cb5fe14dc4d6eb96ef5febd824f94cc79361736da06ff7041",
+    "fix-installer/calibration.TS1pxRLV/calibration.json": "3fc11e3c1c664d91eafe760de305dbdbb91b533a2a22a096c5e7372f1a871b4b"
+  }
+}

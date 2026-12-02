@@ -1,36 +1,57 @@
 # ROCm review fixes — runner, parity evidence, hub UI and licences
 
-Updated December 1, 2026. The RX 9070 XT completed multi-view, a two-item wave and interrupt/resume through the hub. The CPU re-score covers all 20 archived pairs. Forced spill awaits one host rerun. The TriFlow packet matches the integrated gitlink and awaits owner delivery.
+Updated December 1, 2026. The RX 9070 XT completed multi-view, a two-item wave, interrupt/resume and forced spill through the hub. The CPU re-score covers all 20 archived pairs. The TriFlow packet matches the integrated gitlink and awaits owner delivery.
+
+## Round 2
+
+Finding 8 is closed locally. Six JSON records under `rocm-tests/evidence/` carry the cited measurements, source revisions and SHA-256 digests. Both reports link to these files. The records include the failed controls preceding the two successful host reruns.
+
+| Run | Result available in a recursive checkout |
+|---|---|
+| Hi3D `verify.aLnKbM` | All six product controls passed, both budget partitions produced identical fields, and the drone took 147.6 s in one piece. The hashes for both complete field files agree. [Final verification](../evidence/hi3d-verify.json) |
+| Earlier Hi3D runs | Bunker capture, first failed replay, fixed-budget repeat, earlier drone, full-row bisection and six isolated controls. [Diagnostic results](../evidence/hi3d-diagnostics.json) |
+| Pixal3D hub modes | The original wave and resume passed, the first spill probe failed, and corrected spill job `j_aae03d52` passed in 82 s. All four GLBs matched their recorded hashes. [Hub results](../evidence/pixal3d-modes.json) |
+| CPU geometry and materials | All 20 pairs retain both input hashes and the complete directional metrics. Serializing the results reproduces the original host JSON digest. [Parity results](../evidence/glb-parity.json) |
+| Installer calibration | The archived version 3 cold run took 177.58 s. The warm run took 9.03 s, with 90 Triton hits and zero misses for the families it exercised. [Calibration results](../evidence/installer-calibration.json) |
+| Installer provisioning | The two independent source-model manifests match, five wheels passed the cold and offline transfer checks, and the strict staging run produced a 2,717-entry Linux ZIP. [Provisioning results](../evidence/installer-provisioning.json) |
+
+The hub records preserve each parent and Pixal3D revision reported at execution. The first hub's parent hash predates the history cleanup. Its driver revision in the current branch identifies the same scratch probe bytes. For Hi3D, the executed source hashes were checked against the listed child commits. The parity record identifies the scoring code and archived GLBs. Historical RTX weight identity remains unverified.
+
+The public TriFlow test now rebuilds its 132,483,891-byte attachment from the pinned recursive Git source into a temporary directory and checks its digest, member bytes and file modes. A test run with only tracked delivery files, no payload and no private bundle passed. The owner can still verify the local bundle separately. [Delivery audit](../tools/test_delivery_evidence.py) · [Owner instructions](../triflow-delivery/README.md)
+
+| CPU verification | Result |
+|---|---|
+| `code/venvs/hub/bin/python -m pytest -q rocm-tests/tools/test_public_evidence.py rocm-tests/tools/test_batch_evidence.py rocm-tests/tools/test_delivery_evidence.py` | 15 passed |
+| Archive audit in an isolated copy of the public delivery files | 1 passed, all 449 members and four nested pins checked |
+| Local evidence verification | 42 raw result-file hashes checked, 20 AMD/RTX GLB pairs rehashed, all local links in both reports resolved |
+
+Round 2 changed the six linked JSONs, `rocm-tests/reports/{fix-hi3d,fix-ui-evidence}.md`, `rocm-tests/tools/{test_delivery_evidence,test_public_evidence}.py` and `rocm-tests/triflow-delivery/README.md`. The parent index is read-only in this sandbox. The owner retains contributor delivery and release publication.
 
 ## RX host results
 
-The manager ran the scratch hub on gfx1201 from 20:17 to 20:21 PST with a 25 GiB memory limit. The first two attempts stopped during setup because the main checkout lacked the install state and model receipts. The manager installed the tools and wrote the receipts before this run. The pinned weights were already on disk. The hub used seed 42, resolution 1024 and texture size 2048. The recorded parent is `c58504de9f3d22d8e5d9b708e6e84fcf09923b45` and Pixal3D is `2741796f8e49a7187c83fbddf33f619c290150f2`. [Attempt results](../../projects/gpu-jobs/fix-ui-evidence/modes-g5mp8unm/result.json)
+The manager ran the scratch hub on gfx1201 from 20:17 to 20:21 PST with a 25 GiB memory limit. The first two attempts stopped during setup because the main checkout lacked the install state and model receipts. The manager installed the tools and wrote the receipts before this run. The pinned weights were already on disk. The hub used seed 42, resolution 1024 and texture size 2048. The recorded parent is `c58504de9f3d22d8e5d9b708e6e84fcf09923b45` and Pixal3D is `2741796f8e49a7187c83fbddf33f619c290150f2`. [Attempt results](../evidence/pixal3d-modes.json)
 
 | Hub job | Result | Wall time (s) | Evidence |
 |---|---|---:|---|
 | `j_1effff48` | Multi-view and two-item wave passed | 140 | Both IDs appear in `ss` wave 1 of 1. The two-view prop reported `multi` and the one-view prop reported `single`. |
 | `j_50e6e540` | Interrupt and resume passed | 73 | The new launcher PID resumed the same work directory at `finish`. |
 | `j_d593ac99` | Probe error | 7 | The allocator rejected the unindexed `cuda` argument before the forced allocation. The overall batch exited 1. |
+| `j_aae03d52` | Forced spill rerun passed | 82 | Normal and tight allocator OOMs at `ss`, then `prop_spilled` and completion. |
 
-The driver parsed each completed GLB and compared the file served by the hub to the local file. All three saved files independently matched their recorded SHA-256 on re-read. [Wave status](../../projects/gpu-jobs/fix-ui-evidence/modes-g5mp8unm/wave-job.json) · [Resume status](../../projects/gpu-jobs/fix-ui-evidence/modes-g5mp8unm/resume-job.json)
+The driver parsed each completed GLB and compared the file served by the hub to the local file. All four saved GLBs matched their recorded SHA-256 on re-read. [Per-job results and GLB digests](../evidence/pixal3d-modes.json)
 
 | Prop | Views | GLB bytes | SHA-256 |
 |---|---:|---:|---|
 | `p_f2c040`, wave | 2 | 10,221,752 | `83fa95e31512ed243bf0aa950f481073c0a26c559cf518fb15f4a8d18e1ae96a` |
 | `p_20f849`, wave | 1 | 10,653,280 | `ed48ca0230425b89b9123d161094dbc3e7c5657d7e208aa2156d16e358d19476` |
+| `p_722703`, spill rerun | 1 | 10,692,972 | `f8969229f712447077a921c9ebe070030c0619a01f2de658a37ed0ad74b28f79` |
 | `p_53c715`, resumed | 1 | 10,718,752 | `55acf9296f4c324dfe95dc06fd63b375082ab1657476325b20bda2eae399b522` |
 
-The multi-view and single-view wave props reported **73.1 s** and **50.3 s** respectively. During the resume case, PID `3898944` verified the **2,934,916-byte** checkpoint after `tex`, recorded SHA-256 `8476354ac52b3d6176b392adf70f8b065f2abc8fb7addba346814fca08a37c9f` and exited. PID `3915467` emitted `prop_resumed`, executed only `finish`, and skipped `cutout`, `camera`, `features`, `ss`, `cond_lr`, `lr`, `upsample`, `cond_hr`, `hr` and `tex`. [Event trace](../../projects/gpu-jobs/fix-ui-evidence/modes-g5mp8unm/events.jsonl)
+The multi-view and single-view wave props reported **73.1 s** and **50.3 s** respectively. During the resume case, PID `3898944` verified the **2,934,916-byte** checkpoint after `tex`, recorded SHA-256 `8476354ac52b3d6176b392adf70f8b065f2abc8fb7addba346814fca08a37c9f` and exited. PID `3915467` emitted `prop_resumed`, executed only `finish`, and skipped `cutout`, `camera`, `features`, `ss`, `cond_lr`, `lr`, `upsample`, `cond_hr`, `hr` and `tex`. [Event trace](../evidence/pixal3d-modes.json)
 
 ### Forced spill rerun
 
-The scratch probe now sets its allocator cap with the integer returned by `torch.cuda.current_device()` and records the index. `--case spill` runs only this case in a fresh scratch project. The default runs all three cases. Allow **1–4 minutes** on the host with the existing weights. [Probe](../tools/pixal3d_mode_probe.py#L29) · [Case selection](../tools/pixal3d_mode_job.py#L156)
-
-```bash
-flock /home/ryan/spellcast3d-rocm/.gpu.lock systemd-run --user --scope -q -p MemoryMax=25G -p MemorySwapMax=0 /home/ryan/spellcast3d-rocm/code/venvs/hub/bin/python -u /home/ryan/spellcast3d-rocm/rocm-tests/tools/pixal3d_mode_job.py --case spill >> /home/ryan/spellcast3d-rocm/projects/gpu-jobs/fix-ui-evidence/spill-rerun.log 2>&1
-```
-
-Acceptance requires two real allocator OOMs at `ss` (`normal`, then `tight`), a `prop_spilled` event, a completed prop and a parsed GLB whose served and disk hashes match. The log gives the unique `modes-*/` directory containing `result.json`, `spill-job.json` and `events.jsonl`. Physical shared-memory consumption under WSL is unmeasured.
+On parent `feb0c87` and Pixal3D `2741796`, the manager ran `--case spill` in `modes-osunllkv`. The scratch probe capped device 0. Both `normal` and `tight` allocations raised OOM at `ss`. The engine emitted `prop_spilled` and finished the single-view prop in **61.7 s**. The hub completed the job in 82 s and served the verified GLB. This establishes allocator retry and uncapped completion. Physical shared-memory consumption under WSL was unmeasured. [Retry events and output digest](../evidence/pixal3d-modes.json)
 
 ## Evidence by finding
 
@@ -47,7 +68,7 @@ The PBR metrics compare each sample with its nearest point on the other mesh. Th
 
 ## CPU re-score of archived GLBs
 
-The host ran `rescore_glbs.sh` under an 8 GiB CPU scope with swap disabled. It completed **20 pairs** at 200,000 surface points per direction, or **8,000,000** point-to-triangle queries. Seeds were 42 for AMD→RTX and 43 for RTX→AMD. The JSON records the reference ID, both GLB hashes, scores for each direction, PBR means, and largest-component face shares. [Full results](../../projects/gpu-jobs/fix-ui-evidence/rescore-kzhpDA/parity.json)
+The host ran `rescore_glbs.sh` under an 8 GiB CPU scope with swap disabled. It completed **20 pairs** at 200,000 surface points per direction, or **8,000,000** point-to-triangle queries. Seeds were 42 for AMD→RTX and 43 for RTX→AMD. The JSON records the reference ID, both GLB hashes, scores for each direction, PBR means, and largest-component face shares. [Full results](../evidence/glb-parity.json)
 
 The current barn (`barn-frag`) measured **44.542% less surface area** than its archived RTX reference, 2.263704 versus 4.081844 square model units. It had **185 versus 2** components. Mean distance was 0.06572% of the AMD diagonal from AMD to RTX and 0.17750% in reverse. The pooled **0.12161%** mean and **0.36368%** p95 measure surface proximity. Area and fragmentation remain material geometry differences.
 
@@ -114,7 +135,7 @@ The local contributor packet is under `rocm-tests/triflow-delivery/`. The owner 
 
 The manager integrated the re-authored TriFlow commit. The regenerated archive has the same SHA-256 because the source tree is byte-identical. The checkout audit passed with both the integrated gitlink and the gitless release fallback. The archive audit verified all **449 members**, their modes and blob bytes, all four nested gitlinks, the supplement, archive length and SHA-256. The bundle advertises exactly the integrated revision at `refs/heads/rocm`, and `git bundle verify` passed against its prerequisite.
 
-The bundle stored in parent commit `47274b0` still contains the superseded TriFlow commit with the owner's work-email attribution. Publishing that parent history would distribute the old bundle too. The packet prepared for the contributor uses the noreply revision.
+The owner retains the bundle locally. The current parent branch excludes it. The packet uses the noreply revision.
 
 For the public source offer, publish all needed child commits before making the final parent available and verify access from a clean external client at the final header URL. A gitless deployment needs its source revision supplied. The historical RTX outputs remain upstream measurements with unverified weight identity. The LATO.2 dense FP64 oracle tests the AMD convolution. A same-input cross-vendor LATO.2 bunker and matched Forge/Omni-Texture output remain outstanding. Full Qwen, FLUX.3 and a genuine HIP fast matmul mode also remain unverified. The manager owns these handoff updates in `PORTING-ROCM.md`.
 
@@ -135,7 +156,7 @@ For the public source offer, publish all needed child commits before making the 
 | `rocm-tests/triflow-delivery/payload/` (ignored) | Regenerated `triflow-643d8dcbc56f637d5ea00b36ea7135b63688c2a4.tar.gz`. Removed the superseded archive after a byte comparison. |
 | `rocm-tests/reports/` | `fix-ui-evidence.md` |
 
-The parent Git index is read-only in the sandbox. This follow-up awaits a manager commit. The TriFlow child commit and parent gitlink are already integrated.
+Parent `468cc5a` integrated the spill probe and packet follow-up. The TriFlow child commit and parent gitlink are integrated.
 
 ## Original checkpoint checks and changed files
 

@@ -1,0 +1,1392 @@
+{
+  "capture": {
+    "run": "capture.rKMaVd",
+    "hi3d_revision": "bd8a9a0063d7e7189178335daec32e37e9fcb425",
+    "executed_source_sha256": {
+      "sparc3d/models/autoencoders/streamed.py": "e44f5b74da20d938b2b130c74100c8278a7b0c1c60565f44529bee3af949c685",
+      "sparc3d/ops/sparse_backend.py": "82ed8dcd97fa650df29e529c3c97a9ae1473d6a5ff009284404cdb3dc671820b",
+      "sparc3d/nn/fused.py": "fa234f355aa8c4ae2f65e4b86313848c42d0df4301f3d14cdda2276d35beeed6",
+      "sparc3d/nn/sparse/attention/backend.py": "7ac0c83c066f543891ba162a97b56f8c071c19a3ba3c32ab872a9219e13e26f5"
+    },
+    "wall_s": 707.0,
+    "bytes": 16650440,
+    "sha256": "5471f1b230b5ed05704058de3da092b6022680a8aca746cafa4120ad494df3fc",
+    "stats": {
+      "seconds": 658.5,
+      "seed": 42,
+      "views": 1,
+      "mode": "single",
+      "warning": null,
+      "ss_retries": 0
+    },
+    "job_id": "j_65602dc3",
+    "latent_sha256": "a0706f6d60e6e5d2ec50a0919d92f696e876eb181602bd6cd228fda3b29d5d76",
+    "raw_sha256": {
+      "fix-hi3d/capture.rKMaVd/hub-gpu-result.json": "d2ea7c38f9d911b92ed238ce32b90bda6b6270d766fa42541478df8cbeb88f4d"
+    }
+  },
+  "first_replay": {
+    "run": "replay.gsOIgj",
+    "hi3d_revision": "bd8a9a0063d7e7189178335daec32e37e9fcb425",
+    "executed_source_sha256": {
+      "sparc3d/models/autoencoders/streamed.py": "e44f5b74da20d938b2b130c74100c8278a7b0c1c60565f44529bee3af949c685",
+      "sparc3d/ops/sparse_backend.py": "82ed8dcd97fa650df29e529c3c97a9ae1473d6a5ff009284404cdb3dc671820b",
+      "sparc3d/nn/fused.py": "fa234f355aa8c4ae2f65e4b86313848c42d0df4301f3d14cdda2276d35beeed6",
+      "sparc3d/nn/sparse/attention/backend.py": "7ac0c83c066f543891ba162a97b56f8c071c19a3ba3c32ab872a9219e13e26f5"
+    },
+    "same_latent": true,
+    "budgets_mib": [
+      12288,
+      8192
+    ],
+    "large_calls": [
+      13,
+      22
+    ],
+    "different_large_windows": true,
+    "coords": {
+      "shapes": [
+        [
+          6602160,
+          3
+        ],
+        [
+          6602160,
+          3
+        ]
+      ],
+      "dtypes": [
+        "int32",
+        "int32"
+      ],
+      "different_elements": 0,
+      "nonfinite_pairs": 0
+    },
+    "matrix": {
+      "shapes": [
+        [
+          4,
+          4
+        ],
+        [
+          4,
+          4
+        ]
+      ],
+      "dtypes": [
+        "float32",
+        "float32"
+      ],
+      "different_elements": 0,
+      "nonfinite_pairs": 0
+    },
+    "values": {
+      "shapes": [
+        [
+          6602160,
+          40
+        ],
+        [
+          6602160,
+          40
+        ]
+      ],
+      "dtypes": [
+        "float32",
+        "float32"
+      ],
+      "different_elements": 253692587,
+      "nonfinite_pairs": 0,
+      "max_finite_abs_error": 0.02178955078125,
+      "corner_logit_sign_changes": 20
+    },
+    "pass": false,
+    "decodes": {
+      "12288": {
+        "latent_sha256": "a0706f6d60e6e5d2ec50a0919d92f696e876eb181602bd6cd228fda3b29d5d76",
+        "latents": 100545,
+        "decoded": 6602160,
+        "arch": "gfx1201",
+        "torch": "2.11.0+rocm7.13.0a20260425",
+        "seconds": 28.78486249600246,
+        "host_store_mib": 0.0,
+        "large_windows": [
+          [
+            1536,
+            128,
+            128,
+            3603679
+          ],
+          [
+            1536,
+            128,
+            128,
+            3012186
+          ],
+          [
+            1536,
+            128,
+            128,
+            2961659
+          ],
+          [
+            1536,
+            128,
+            128,
+            2963823
+          ],
+          [
+            1536,
+            128,
+            128,
+            706306
+          ],
+          [
+            1536,
+            128,
+            128,
+            3137310
+          ],
+          [
+            1536,
+            128,
+            128,
+            3140120
+          ],
+          [
+            1536,
+            128,
+            128,
+            350706
+          ],
+          [
+            1536,
+            128,
+            128,
+            3137310
+          ],
+          [
+            1536,
+            128,
+            128,
+            3140120
+          ],
+          [
+            1536,
+            128,
+            128,
+            350706
+          ],
+          [
+            1536,
+            128,
+            40,
+            5181519
+          ],
+          [
+            1536,
+            128,
+            40,
+            1433947
+          ]
+        ],
+        "output_npy_sha256": {
+          "coords": "bc9824b8c48946d2f2fa99d2dfec8c283d5ae78e83431ce700e6731738cf9f97",
+          "matrix": "40d39286d03d62b1579d99a3925750779661575910560b0e7b8e1d8bcd1ec6db",
+          "values": "1797c682fcb545183900bb6e937a54eaf0fd6812bc6fd2795eb9c9af658aa9f3"
+        }
+      },
+      "8192": {
+        "latent_sha256": "a0706f6d60e6e5d2ec50a0919d92f696e876eb181602bd6cd228fda3b29d5d76",
+        "latents": 100545,
+        "decoded": 6602160,
+        "arch": "gfx1201",
+        "torch": "2.11.0+rocm7.13.0a20260425",
+        "seconds": 24.15766813699156,
+        "host_store_mib": 0.0,
+        "large_windows": [
+          [
+            1536,
+            128,
+            128,
+            1980649
+          ],
+          [
+            1536,
+            128,
+            128,
+            1978718
+          ],
+          [
+            1536,
+            128,
+            128,
+            1974906
+          ],
+          [
+            1536,
+            128,
+            128,
+            714124
+          ],
+          [
+            1536,
+            128,
+            128,
+            1336729
+          ],
+          [
+            1536,
+            128,
+            128,
+            1339040
+          ],
+          [
+            1536,
+            128,
+            128,
+            1340141
+          ],
+          [
+            1536,
+            128,
+            128,
+            1341595
+          ],
+          [
+            1536,
+            128,
+            128,
+            1302226
+          ],
+          [
+            1536,
+            128,
+            128,
+            1513445
+          ],
+          [
+            1536,
+            128,
+            128,
+            1514184
+          ],
+          [
+            1536,
+            128,
+            128,
+            1515141
+          ],
+          [
+            1536,
+            128,
+            128,
+            1513636
+          ],
+          [
+            1536,
+            128,
+            128,
+            605174
+          ],
+          [
+            1536,
+            128,
+            128,
+            1513445
+          ],
+          [
+            1536,
+            128,
+            128,
+            1514184
+          ],
+          [
+            1536,
+            128,
+            128,
+            1515141
+          ],
+          [
+            1536,
+            128,
+            128,
+            1513636
+          ],
+          [
+            1536,
+            128,
+            128,
+            605174
+          ],
+          [
+            1536,
+            128,
+            40,
+            2692312
+          ],
+          [
+            1536,
+            128,
+            40,
+            2696094
+          ],
+          [
+            1536,
+            128,
+            40,
+            1242642
+          ]
+        ],
+        "output_npy_sha256": {
+          "coords": "bc9824b8c48946d2f2fa99d2dfec8c283d5ae78e83431ce700e6731738cf9f97",
+          "matrix": "40d39286d03d62b1579d99a3925750779661575910560b0e7b8e1d8bcd1ec6db",
+          "values": "964c9e60501384e9a61cdb6a7c8be083cb90efaa66de634789a04c3568fc5e12"
+        }
+      }
+    },
+    "raw_sha256": {
+      "fix-hi3d/replay.gsOIgj/comparison.json": "c123c6f37844339a8e37e84b8a6e186ea09b5fb35791c0f29f8e5d04fe34a3d1",
+      "fix-hi3d/replay.gsOIgj/12288/decode.json": "7b322e55a2b778796ed3badc98681449b22d0d4f0e29c1ff44af74521afd4ae6",
+      "fix-hi3d/replay.gsOIgj/8192/decode.json": "6f98c713193aad29a0d01edbb7b6883bd92bf55ef4bdd7e7b050a66f52e3b199"
+    },
+    "rms": 0.00038654571913670274,
+    "rms_by_grid_x": {
+      "300-311": 0.00013932989148958533,
+      "316-336": 0.00024205625967274125,
+      "338-387": 0.0002527890371324048,
+      "392-409": 0.00045404684205363515
+    },
+    "field_error_by_x_npy_sha256": "e5be1565b04c4eb1f865354fae028ef1550da98cae09e7842fd9e08a25d56b70"
+  },
+  "projection_retry": {
+    "run": "verify.ixhFtN",
+    "hi3d_revision": "71a18529c04f85a9818b9d5df56fde47430bb5e5",
+    "executed_source_sha256": {
+      "sparc3d/models/autoencoders/streamed.py": "fd232dbf05d3ea15cb15e62f124fd1ff5c2a42cda4328a3015d79c69f6ae32d1",
+      "sparc3d/ops/sparse_backend.py": "82ed8dcd97fa650df29e529c3c97a9ae1473d6a5ff009284404cdb3dc671820b",
+      "sparc3d/nn/fused.py": "fa234f355aa8c4ae2f65e4b86313848c42d0df4301f3d14cdda2276d35beeed6",
+      "sparc3d/nn/sparse/attention/backend.py": "7ac0c83c066f543891ba162a97b56f8c071c19a3ba3c32ab872a9219e13e26f5"
+    },
+    "verification_driver_revision": "fd555574a76f460b651d522ced66ed4c1ae691aa",
+    "exit_codes": {
+      "replay": 1,
+      "drone": 0
+    },
+    "raw_sha256": {
+      "fix-hi3d/verify.ixhFtN/status.json": "778b2aeb08d8695f773720214e535a3796f87f45a59711a71abe3a21581ef8fa"
+    },
+    "replay": {
+      "same_latent": true,
+      "budgets_mib": [
+        12288,
+        8192
+      ],
+      "large_calls": [
+        13,
+        22
+      ],
+      "different_large_windows": true,
+      "coords": {
+        "shapes": [
+          [
+            6602160,
+            3
+          ],
+          [
+            6602160,
+            3
+          ]
+        ],
+        "dtypes": [
+          "int32",
+          "int32"
+        ],
+        "different_elements": 0,
+        "nonfinite_pairs": 0
+      },
+      "matrix": {
+        "shapes": [
+          [
+            4,
+            4
+          ],
+          [
+            4,
+            4
+          ]
+        ],
+        "dtypes": [
+          "float32",
+          "float32"
+        ],
+        "different_elements": 0,
+        "nonfinite_pairs": 0
+      },
+      "values": {
+        "shapes": [
+          [
+            6602160,
+            40
+          ],
+          [
+            6602160,
+            40
+          ]
+        ],
+        "dtypes": [
+          "float32",
+          "float32"
+        ],
+        "different_elements": 253692587,
+        "nonfinite_pairs": 0,
+        "max_finite_abs_error": 0.02178955078125,
+        "corner_logit_sign_changes": 20
+      },
+      "pass": false,
+      "first_different_fingerprint": "15-resnet1-L3/conv-output",
+      "projection_checks": [
+        {
+          "rows": 3012186,
+          "channels": 128,
+          "different_elements": 0,
+          "max_abs": 0.0
+        },
+        {
+          "rows": 1978718,
+          "channels": 128,
+          "different_elements": 0,
+          "max_abs": 0.0
+        }
+      ],
+      "decodes": {
+        "12288": {
+          "latent_sha256": "a0706f6d60e6e5d2ec50a0919d92f696e876eb181602bd6cd228fda3b29d5d76",
+          "latents": 100545,
+          "decoded": 6602160,
+          "arch": "gfx1201",
+          "torch": "2.11.0+rocm7.13.0a20260425",
+          "seconds": 24.180650927999523,
+          "host_store_mib": 0.0,
+          "large_windows": [
+            [
+              1536,
+              128,
+              128,
+              3603679
+            ],
+            [
+              1536,
+              128,
+              128,
+              3012186
+            ],
+            [
+              1536,
+              128,
+              128,
+              2961659
+            ],
+            [
+              1536,
+              128,
+              128,
+              2963823
+            ],
+            [
+              1536,
+              128,
+              128,
+              706306
+            ],
+            [
+              1536,
+              128,
+              128,
+              3137310
+            ],
+            [
+              1536,
+              128,
+              128,
+              3140120
+            ],
+            [
+              1536,
+              128,
+              128,
+              350706
+            ],
+            [
+              1536,
+              128,
+              128,
+              3137310
+            ],
+            [
+              1536,
+              128,
+              128,
+              3140120
+            ],
+            [
+              1536,
+              128,
+              128,
+              350706
+            ],
+            [
+              1536,
+              128,
+              40,
+              5181519
+            ],
+            [
+              1536,
+              128,
+              40,
+              1433947
+            ]
+          ],
+          "output_npy_sha256": {
+            "coords": "bc9824b8c48946d2f2fa99d2dfec8c283d5ae78e83431ce700e6731738cf9f97",
+            "matrix": "40d39286d03d62b1579d99a3925750779661575910560b0e7b8e1d8bcd1ec6db",
+            "values": "1797c682fcb545183900bb6e937a54eaf0fd6812bc6fd2795eb9c9af658aa9f3"
+          }
+        },
+        "8192": {
+          "latent_sha256": "a0706f6d60e6e5d2ec50a0919d92f696e876eb181602bd6cd228fda3b29d5d76",
+          "latents": 100545,
+          "decoded": 6602160,
+          "arch": "gfx1201",
+          "torch": "2.11.0+rocm7.13.0a20260425",
+          "seconds": 22.23483712899906,
+          "host_store_mib": 0.0,
+          "large_windows": [
+            [
+              1536,
+              128,
+              128,
+              1980649
+            ],
+            [
+              1536,
+              128,
+              128,
+              1978718
+            ],
+            [
+              1536,
+              128,
+              128,
+              1974906
+            ],
+            [
+              1536,
+              128,
+              128,
+              714124
+            ],
+            [
+              1536,
+              128,
+              128,
+              1336729
+            ],
+            [
+              1536,
+              128,
+              128,
+              1339040
+            ],
+            [
+              1536,
+              128,
+              128,
+              1340141
+            ],
+            [
+              1536,
+              128,
+              128,
+              1341595
+            ],
+            [
+              1536,
+              128,
+              128,
+              1302226
+            ],
+            [
+              1536,
+              128,
+              128,
+              1513445
+            ],
+            [
+              1536,
+              128,
+              128,
+              1514184
+            ],
+            [
+              1536,
+              128,
+              128,
+              1515141
+            ],
+            [
+              1536,
+              128,
+              128,
+              1513636
+            ],
+            [
+              1536,
+              128,
+              128,
+              605174
+            ],
+            [
+              1536,
+              128,
+              128,
+              1513445
+            ],
+            [
+              1536,
+              128,
+              128,
+              1514184
+            ],
+            [
+              1536,
+              128,
+              128,
+              1515141
+            ],
+            [
+              1536,
+              128,
+              128,
+              1513636
+            ],
+            [
+              1536,
+              128,
+              128,
+              605174
+            ],
+            [
+              1536,
+              128,
+              40,
+              2692312
+            ],
+            [
+              1536,
+              128,
+              40,
+              2696094
+            ],
+            [
+              1536,
+              128,
+              40,
+              1242642
+            ]
+          ],
+          "output_npy_sha256": {
+            "coords": "bc9824b8c48946d2f2fa99d2dfec8c283d5ae78e83431ce700e6731738cf9f97",
+            "matrix": "40d39286d03d62b1579d99a3925750779661575910560b0e7b8e1d8bcd1ec6db",
+            "values": "964c9e60501384e9a61cdb6a7c8be083cb90efaa66de634789a04c3568fc5e12"
+          }
+        },
+        "8192-repeat": {
+          "latent_sha256": "a0706f6d60e6e5d2ec50a0919d92f696e876eb181602bd6cd228fda3b29d5d76",
+          "latents": 100545,
+          "decoded": 6602160,
+          "arch": "gfx1201",
+          "torch": "2.11.0+rocm7.13.0a20260425",
+          "seconds": 22.121248878989718,
+          "host_store_mib": 0.0,
+          "large_windows": [
+            [
+              1536,
+              128,
+              128,
+              1980649
+            ],
+            [
+              1536,
+              128,
+              128,
+              1978718
+            ],
+            [
+              1536,
+              128,
+              128,
+              1974906
+            ],
+            [
+              1536,
+              128,
+              128,
+              714124
+            ],
+            [
+              1536,
+              128,
+              128,
+              1336729
+            ],
+            [
+              1536,
+              128,
+              128,
+              1339040
+            ],
+            [
+              1536,
+              128,
+              128,
+              1340141
+            ],
+            [
+              1536,
+              128,
+              128,
+              1341595
+            ],
+            [
+              1536,
+              128,
+              128,
+              1302226
+            ],
+            [
+              1536,
+              128,
+              128,
+              1513445
+            ],
+            [
+              1536,
+              128,
+              128,
+              1514184
+            ],
+            [
+              1536,
+              128,
+              128,
+              1515141
+            ],
+            [
+              1536,
+              128,
+              128,
+              1513636
+            ],
+            [
+              1536,
+              128,
+              128,
+              605174
+            ],
+            [
+              1536,
+              128,
+              128,
+              1513445
+            ],
+            [
+              1536,
+              128,
+              128,
+              1514184
+            ],
+            [
+              1536,
+              128,
+              128,
+              1515141
+            ],
+            [
+              1536,
+              128,
+              128,
+              1513636
+            ],
+            [
+              1536,
+              128,
+              128,
+              605174
+            ],
+            [
+              1536,
+              128,
+              40,
+              2692312
+            ],
+            [
+              1536,
+              128,
+              40,
+              2696094
+            ],
+            [
+              1536,
+              128,
+              40,
+              1242642
+            ]
+          ],
+          "output_npy_sha256": {
+            "coords": "bc9824b8c48946d2f2fa99d2dfec8c283d5ae78e83431ce700e6731738cf9f97",
+            "matrix": "40d39286d03d62b1579d99a3925750779661575910560b0e7b8e1d8bcd1ec6db",
+            "values": "964c9e60501384e9a61cdb6a7c8be083cb90efaa66de634789a04c3568fc5e12"
+          }
+        }
+      },
+      "same_budget_repeat": {
+        "pass": true,
+        "budgets_mib": [
+          8192,
+          8192
+        ],
+        "values": {
+          "shapes": [
+            [
+              6602160,
+              40
+            ],
+            [
+              6602160,
+              40
+            ]
+          ],
+          "dtypes": [
+            "float32",
+            "float32"
+          ],
+          "different_elements": 0,
+          "nonfinite_pairs": 0,
+          "max_finite_abs_error": 0.0,
+          "corner_logit_sign_changes": 0
+        },
+        "coords": {
+          "shapes": [
+            [
+              6602160,
+              3
+            ],
+            [
+              6602160,
+              3
+            ]
+          ],
+          "dtypes": [
+            "int32",
+            "int32"
+          ],
+          "different_elements": 0,
+          "nonfinite_pairs": 0
+        },
+        "matrix": {
+          "shapes": [
+            [
+              4,
+              4
+            ],
+            [
+              4,
+              4
+            ]
+          ],
+          "dtypes": [
+            "float32",
+            "float32"
+          ],
+          "different_elements": 0,
+          "nonfinite_pairs": 0
+        },
+        "same_budget_control": true
+      },
+      "raw_sha256": {
+        "fix-hi3d/replay.dMpHLo/comparison.json": "bc4f668cba6adfe20bb1dfae8cebc45e5391ff75fdef9f45675ab10d89e8af21",
+        "fix-hi3d/replay.dMpHLo/12288/decode.json": "d6bdd0e62e6e974ed999366c8064e97c5f3b3380a5de6edc01f7a9ea8aab5604",
+        "fix-hi3d/replay.dMpHLo/8192/decode.json": "14bbf33981f61967876ec4ff6ea1946555fb9c5ba642902438960660fbe28e54",
+        "fix-hi3d/replay.dMpHLo/8192-repeat/decode.json": "81bbd62eb474600632c1dc36948455f78bf4e73a158fcef6af5625d356558f8e",
+        "fix-hi3d/replay.dMpHLo/repeat-comparison.json": "4fbf4108f633cab080253ea4415eb942679f833ce84e22e69ba13b9311dbff5f"
+      }
+    },
+    "drone": {
+      "after": {
+        "item_s": 145.3,
+        "launcher_s": 169.4
+      },
+      "before": {
+        "item_s": 147.2,
+        "launcher_s": 173.7
+      },
+      "welded_components": 1,
+      "faces": 293476,
+      "source_sha256": "101fc402f84e5e1321cd81e086ad43996579e6b4e0f68761a363a67be745ef44",
+      "batch_state": "done",
+      "item_state": "done",
+      "seed": 42,
+      "resolution": 1536,
+      "vertices": 184617,
+      "faces_sha256": "33a88f1c3c310dd5e731d51a96a7e4c8203923b9d250053c6a777c39cb8b9eef",
+      "vertices_sha256": "8d304c375156436fdaf2c755f6cec16c655ea58511c306883bcf72c0e9ec3a56",
+      "glb": {
+        "bytes": 12827272,
+        "sha256": "908414620ba2c2c715bb566ee3c9b5670c675d08c2f05b287e5dd55888ff3619"
+      },
+      "raw_sha256": {
+        "fix-hi3d/drone.5mTSVB/timing.json": "f50d30498b74b9c3cdb99aeb7cba7563cfb9185212e8e71411cf012ce063a5d5",
+        "fix-hi3d/drone.5mTSVB/components.json": "9377db36d1eed949b70fc3228277d8e19cd0a734116aa8496b6b7d71eeaa7c42",
+        "fix-hi3d/drone.5mTSVB/result.json": "097e7cf3cd30963b26712ed1ae088931bb6ffedb9eaf2e974d49323b91180b2f"
+      }
+    }
+  },
+  "bisection": {
+    "run": "bisect.dpvvRj",
+    "hi3d_revision": "71a18529c04f85a9818b9d5df56fde47430bb5e5",
+    "executed_source_sha256": {
+      "sparc3d/models/autoencoders/streamed.py": "fd232dbf05d3ea15cb15e62f124fd1ff5c2a42cda4328a3015d79c69f6ae32d1",
+      "sparc3d/ops/sparse_backend.py": "82ed8dcd97fa650df29e529c3c97a9ae1473d6a5ff009284404cdb3dc671820b",
+      "sparc3d/nn/fused.py": "fa234f355aa8c4ae2f65e4b86313848c42d0df4301f3d14cdda2276d35beeed6",
+      "sparc3d/nn/sparse/attention/backend.py": "7ac0c83c066f543891ba162a97b56f8c071c19a3ba3c32ab872a9219e13e26f5"
+    },
+    "driver_revision": "ed7fca20bdc3da7c12b594cfbf1b752b57da7cff",
+    "latent_sha256": "a0706f6d60e6e5d2ec50a0919d92f696e876eb181602bd6cd228fda3b29d5d76",
+    "slabs": [
+      {
+        "id": 0,
+        "core": [
+          0,
+          1972478
+        ],
+        "window": [
+          0,
+          1980649
+        ],
+        "at": 0,
+        "checks": {
+          "coords": {
+            "different_elements": 0,
+            "first": null
+          },
+          "input": {
+            "different_elements": 0,
+            "first": null
+          },
+          "output": {
+            "different_elements": 0,
+            "first": null
+          }
+        }
+      },
+      {
+        "id": 1,
+        "core": [
+          1972478,
+          3935931
+        ],
+        "window": [
+          1964438,
+          3943156
+        ],
+        "at": 8040,
+        "checks": {
+          "coords": {
+            "different_elements": 0,
+            "first": null
+          },
+          "input": {
+            "different_elements": 0,
+            "first": null
+          },
+          "output": {
+            "different_elements": 245839,
+            "first": {
+              "row": 1972488,
+              "channel": 102,
+              "high_slab": 0,
+              "high_bits": 220,
+              "low_bits": 221
+            }
+          }
+        }
+      },
+      {
+        "id": 2,
+        "core": [
+          3935931,
+          5895854
+        ],
+        "window": [
+          3928758,
+          5903664
+        ],
+        "at": 7173,
+        "checks": {
+          "coords": {
+            "different_elements": 0,
+            "first": null
+          },
+          "input": {
+            "different_elements": 0,
+            "first": null
+          },
+          "output": {
+            "different_elements": 203193,
+            "first": {
+              "row": 3935933,
+              "channel": 106,
+              "high_slab": 1,
+              "high_bits": 2925,
+              "low_bits": 2929
+            }
+          }
+        }
+      },
+      {
+        "id": 3,
+        "core": [
+          5895854,
+          6602160
+        ],
+        "window": [
+          5888036,
+          6602160
+        ],
+        "at": 7818,
+        "checks": {
+          "coords": {
+            "different_elements": 0,
+            "first": null
+          },
+          "input": {
+            "different_elements": 0,
+            "first": null
+          },
+          "output": {
+            "different_elements": 90616,
+            "first": {
+              "row": 5895854,
+              "channel": 72,
+              "high_slab": 1,
+              "high_bits": 41658,
+              "low_bits": 41657
+            }
+          }
+        }
+      }
+    ],
+    "matches_archived_windows": true,
+    "matches_archived_output_sample": true,
+    "different_prefix_hashes": [],
+    "reproduces_archive": true,
+    "reproduces_production": true,
+    "first_changes": [
+      {
+        "offset": 13,
+        "operation": "product_bits",
+        "high": {
+          "source": [
+            391,
+            305,
+            981
+          ],
+          "input_sha256": "a9e8e60d694fd898ea76970af924f5977552cad88943ef96d7fca54f9d18f126",
+          "product_bits": 1052497912,
+          "sum_bits": 1052497912,
+          "gemm_slot": 6408,
+          "gemm_shape": [
+            65536,
+            128
+          ],
+          "dtype": "torch.float32"
+        },
+        "low": {
+          "source": [
+            391,
+            305,
+            981
+          ],
+          "input_sha256": "a9e8e60d694fd898ea76970af924f5977552cad88943ef96d7fca54f9d18f126",
+          "product_bits": 1052497913,
+          "sum_bits": 1052497913,
+          "gemm_slot": 8050,
+          "gemm_shape": [
+            65536,
+            128
+          ],
+          "dtype": "torch.float32"
+        },
+        "same_gemm_control": {
+          "slots": [
+            6408,
+            8050
+          ],
+          "product_bits": [
+            1052497912,
+            1052497913
+          ],
+          "different": true,
+          "reproduces_both": true
+        }
+      },
+      {
+        "offset": 13,
+        "operation": "product_bits",
+        "high": {
+          "source": [
+            393,
+            319,
+            784
+          ],
+          "input_sha256": "5cf68086feac1fabd1addc77f2c941e7459340c2fa30875d1c38061aa01e47f4",
+          "product_bits": 3172223295,
+          "sum_bits": 3172223295,
+          "gemm_slot": 22793,
+          "gemm_shape": [
+            65536,
+            128
+          ],
+          "dtype": "torch.float32"
+        },
+        "low": {
+          "source": [
+            393,
+            319,
+            784
+          ],
+          "input_sha256": "5cf68086feac1fabd1addc77f2c941e7459340c2fa30875d1c38061aa01e47f4",
+          "product_bits": 3172223326,
+          "sum_bits": 3172223326,
+          "gemm_slot": 24435,
+          "gemm_shape": [
+            65536,
+            128
+          ],
+          "dtype": "torch.float32"
+        },
+        "same_gemm_control": {
+          "slots": [
+            22793,
+            24435
+          ],
+          "product_bits": [
+            3172223295,
+            3172223326
+          ],
+          "different": true,
+          "reproduces_both": true
+        }
+      },
+      {
+        "offset": 3,
+        "operation": "product_bits",
+        "high": {
+          "source": [
+            394,
+            336,
+            560
+          ],
+          "input_sha256": "064c96bb22b79033ce0ea951044743699cc34f303e0c26f516853efa4393f140",
+          "product_bits": 3182306825,
+          "sum_bits": 1053932390,
+          "gemm_slot": 53992,
+          "gemm_shape": [
+            65536,
+            128
+          ],
+          "dtype": "torch.float32"
+        },
+        "low": {
+          "source": [
+            394,
+            336,
+            560
+          ],
+          "input_sha256": "064c96bb22b79033ce0ea951044743699cc34f303e0c26f516853efa4393f140",
+          "product_bits": 3182306828,
+          "sum_bits": 1053932389,
+          "gemm_slot": 21051,
+          "gemm_shape": [
+            65536,
+            128
+          ],
+          "dtype": "torch.float32"
+        },
+        "same_gemm_control": {
+          "slots": [
+            53992,
+            21051
+          ],
+          "product_bits": [
+            3182306825,
+            3182306828
+          ],
+          "different": true,
+          "reproduces_both": true
+        }
+      },
+      {
+        "offset": 13,
+        "operation": "product_bits",
+        "high": {
+          "source": [
+            397,
+            348,
+            652
+          ],
+          "input_sha256": "9cfedde3894a3e7d5b0d0fca9009b9302f895da922c2dc00a9ce9b255d566440",
+          "product_bits": 1068674223,
+          "sum_bits": 1068674223,
+          "gemm_slot": 55558,
+          "gemm_shape": [
+            65536,
+            128
+          ],
+          "dtype": "torch.float32"
+        },
+        "low": {
+          "source": [
+            397,
+            348,
+            652
+          ],
+          "input_sha256": "9cfedde3894a3e7d5b0d0fca9009b9302f895da922c2dc00a9ce9b255d566440",
+          "product_bits": 1068674226,
+          "sum_bits": 1068674226,
+          "gemm_slot": 57200,
+          "gemm_shape": [
+            65536,
+            128
+          ],
+          "dtype": "torch.float32"
+        },
+        "same_gemm_control": {
+          "slots": [
+            55558,
+            57200
+          ],
+          "product_bits": [
+            1068674223,
+            1068674226
+          ],
+          "different": true,
+          "reproduces_both": true
+        }
+      },
+      {
+        "offset": 13,
+        "operation": "product_bits",
+        "high": {
+          "source": [
+            399,
+            363,
+            458
+          ],
+          "input_sha256": "cff86a65972b3c34fc3e1a2d58f36701ecdb1cb51ddd0c881006d1a28893717e",
+          "product_bits": 3196937008,
+          "sum_bits": 3196937008,
+          "gemm_slot": 6401,
+          "gemm_shape": [
+            65536,
+            128
+          ],
+          "dtype": "torch.float32"
+        },
+        "low": {
+          "source": [
+            399,
+            363,
+            458
+          ],
+          "input_sha256": "cff86a65972b3c34fc3e1a2d58f36701ecdb1cb51ddd0c881006d1a28893717e",
+          "product_bits": 3196937011,
+          "sum_bits": 3196937011,
+          "gemm_slot": 8043,
+          "gemm_shape": [
+            65536,
+            128
+          ],
+          "dtype": "torch.float32"
+        },
+        "same_gemm_control": {
+          "slots": [
+            6401,
+            8043
+          ],
+          "product_bits": [
+            3196937008,
+            3196937011
+          ],
+          "different": true,
+          "reproduces_both": true
+        }
+      },
+      {
+        "offset": 13,
+        "operation": "product_bits",
+        "high": {
+          "source": [
+            401,
+            395,
+            153
+          ],
+          "input_sha256": "16f695cef2141a068c035ec89be140d84a6d50c2c913fb42e4cc1658c74e8570",
+          "product_bits": 3194014251,
+          "sum_bits": 3194014251,
+          "gemm_slot": 22800,
+          "gemm_shape": [
+            65536,
+            128
+          ],
+          "dtype": "torch.float32"
+        },
+        "low": {
+          "source": [
+            401,
+            395,
+            153
+          ],
+          "input_sha256": "16f695cef2141a068c035ec89be140d84a6d50c2c913fb42e4cc1658c74e8570",
+          "product_bits": 3194014247,
+          "sum_bits": 3194014247,
+          "gemm_slot": 24442,
+          "gemm_shape": [
+            65536,
+            128
+          ],
+          "dtype": "torch.float32"
+        },
+        "same_gemm_control": {
+          "slots": [
+            22800,
+            24442
+          ],
+          "product_bits": [
+            3194014251,
+            3194014247
+          ],
+          "different": true,
+          "reproduces_both": true
+        }
+      }
+    ],
+    "raw_sha256": {
+      "fix-hi3d/bisect.dpvvRj/bisection.json": "08f96b0856319268b76055f69f7156314c4e52059c432e9153abeb4bc76978c0",
+      "fix-hi3d/bisect.dpvvRj/operations.json": "e8522d5c70a09c1c852a4bae623d1c12275513f769761b185f56785e7955464c",
+      "fix-hi3d/bisect.dpvvRj/job.log": "f729ce110bc77f2df7d071da1d4e70cbc6270254e10ed8304a2a0c9925bf6398"
+    }
+  }
+}
