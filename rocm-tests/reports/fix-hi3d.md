@@ -1,6 +1,6 @@
 # Hi3D review fixes on ROCm
 
-Reviewed 2026-12-01 on parent `c28c5d8`, Hi3D `03695b6`, with the working-tree changes below. **The CPU cancellation fixture now gives 0.0 for both one slab and two haloed slabs.** The full RX decoded-field comparison and drone rerun await the host.
+**The CPU cancellation fixture now gives 0.0 for both one slab and two haloed slabs.** Reviewed 2026-12-01. Hi3D commit `bd8a9a0` contains the fixes on top of `03695b6`. Parent commit `4c5e60a` contains the RX jobs and CPU evidence. The full RX decoded-field comparison and drone rerun await the host.
 
 ## ▌ Decoder arithmetic
 
@@ -45,7 +45,7 @@ code/venvs/pixal3d/bin/python -B rocm-tests/tools/attn_hi3d_test.py -v
 
 The scratch-hub preflight imported the bunker picture, served it back and saved Hi3D settings through the in-process API with a mock card. The capture tap round-tripped the pass-three tensors and preserved the first sample on retry. The field comparator accepted identical finite data and rejected separate numeric, NaN, coordinate and identical-window controls. The drone timing parser recovered the archived **147.2 s** item time.
 
-The initial scratch preflight requested an installer pin receipt unavailable for the pre-existing local models. The job now checks the installed model files and Hi3D sizes directly, and records the existing venv in its private hub inventory. This run exercises inference. It does not test a fresh install or certify weight hashes.
+The initial scratch preflight requested an installer pin receipt unavailable for the pre-existing local models. The job now checks the installed model files and Hi3D sizes directly, and records the existing venv in its private hub inventory. Its evidence covers inference with the existing install.
 
 ---
 
@@ -77,7 +77,7 @@ All models are local. Model download size is **0 GB**. At the archived bunker ro
 
 - Record RX replay equality, backend calls, drone time and welded component count after the three host jobs.
 - On the eventual RTX with the fork installed, run `sparc3d.nn.fused.check(torch.device("cuda"))` and require its success flag. The CPU predicate check covers the cancellation decision only. For a checkout with this layout, the exact invocation is below.
-- Staging the four Hi3D source changes and its test failed because the submodule index is read-only. The manager owns the Hi3D commit and the parent gitlink update. The parent job tools and report are prepared separately. Future release packaging needs the updated source revisions. This change requires no rebuilt wheel.
+- The manager owns the parent gitlink update to Hi3D `bd8a9a0`. Future publication needs the updated Hi3D source and parent revision. The installed HIP wheels can be reused.
 
 ```sh
 /usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock env PYTHONPATH=/home/ryan/spellcast3d-rocm/code/hi3d /home/ryan/spellcast3d-rocm/code/venvs/pixal3d/bin/python -c 'import torch; from sparc3d.nn import fused; assert torch.version.cuda and not torch.version.hip; ok, why = fused.check(torch.device("cuda")); print(ok, why); raise SystemExit(int(not ok))'
