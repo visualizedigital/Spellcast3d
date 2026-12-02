@@ -1,8 +1,15 @@
 # Pixal3D loose fragments on ROCm
 
-The **joined inner-shell cut** creates the current AMD barn's fragments. It split one remesh component into 28,139 face-bearing pieces. Normal cleanup left 185 pieces in the GLB. On the same decoded and remeshed arrays, preserving the two joined shells while still removing separate inner shells left **2 pieces** before UVs. The RTX 4090 GLB also has 2. Seed 42, resolution 1536, staged launcher, 300,000-face target.
+The **joined inner-shell cut** creates most of the loose pieces on the captured AMD barn and silos. It split one connected remesh component into 28,139 pieces on the barn and 16,341 on the silos. Both captures used seed 42, resolution 1536, the staged launcher and a 300,000-face target.
 
-CuMesh's shared ray–triangle predicate produces false hits on this mesh. Correcting its denominator in a private build changed the cut and **increased the final count to 357**. Both candidate walls still failed the launcher's 70% hollow test. The barn supports an opt-in setting to preserve joined inner walls. It provides no evidence for a HIP-specific wheel fix.
+| Prop | Current GLB pieces (AMD / RTX 4090) | AMD pieces with joined walls kept (pre-UV) | Current mean distance to RTX (% of diagonal) |
+|---|---:|---:|---:|
+| Barn | 185 / 2 | 2 | 0.212 |
+| Silos | 53 / 10 | 3 | 0.188 |
+
+**Recommendation.** Keep the upstream cleanup default and the installed ROCm wheel. For user consideration, propose an off-by-default **Preserve joined interior walls** setting that skips the joined cut and continues removing separate inward shells. The replay controls tested this behavior on fixed geometry. It preserved nearly the same total area as NVIDIA on the barn, but retained 41.8% more area than NVIDIA on the silos. Retained interior faces share the simplification and texture budgets. The option remains a proposal.
+
+CuMesh's shared ray–triangle predicate produces false hits. Embree agreed with every original shell decision on both props. On the barn, correcting the denominator and recomputing candidate walls increased the final count to 357. These results support reporting the intersection error upstream. They give no basis for changing the HIP wheel or a global 70% cutoff.
 
 ## Barn results, 2026-12-01
 
@@ -49,9 +56,35 @@ The newly formed candidates had 1,136,208 and 80,241 faces. The private build an
 
 The two launchers already had different sparse conditioning sizes in the high-resolution shape pass. The 30 projection blocks released 2,327 MiB on AMD and 2,321 MiB on the 4090. These numbers sum the actual output tensor bytes, rounded to MiB (`code/pixal3d/pixal3d/staged/parts.py:847`). For the same 30 blocks of 1,536 two-byte channels, this implies about 26,471–26,481 versus 26,403–26,413 sparse rows. The remesh face counts also differ (3,036,952 versus 3,018,016). The NVIDIA classifier spared a single 896,009-face hollow. The archive contains only its final GLB and log, so it cannot identify a particular opening or separate attention, decoding, candidate selection and platform arithmetic on common inputs.
 
-**Decision.** Retain the upstream classifier and wheel for this port. Propose an off-by-default **Preserve joined interior walls** setting that skips the joined cut while continuing to remove separate inward shells. This is the exact intervention the 2-piece barn control exercised. It spends part of the simplification and texture budgets on retained interior faces. The measured votes give no basis for tuning a global 70% cutoff from this example. The small-triangle reproducer and same-ray results are suitable for an upstream CuMesh intersection report independently of the parity investigation.
-
 **Evidence.** Host run `projects/gpu-jobs/fragments/barn.JVWTb5/` (`launcher.log:53`, 204 s). The `replays.bQ5pGl/measure/` folder contains `launcher.json`, the four repeat measurements, `control.json`, per-shell ray results and `glbs.json`. `replays.bQ5pGl/parity/parity.json` contains the fresh surface-distance result.
+
+## Silos results, 2026-12-01
+
+The current int8 run had 81 face-bearing pieces at decode and 44 after remesh. The shell cut removed 420,398 faces on separate inward shells and 696,261 faces joined to the visible surface. Reapplying the exact removal mask on CPU reproduced the launcher counts. It removed 37 entire components and split one 2,540,092-face component into **16,341 children**, including 12,234 single triangles. The six other surviving components stayed connected.
+
+| Stage | AMD pieces | AMD area outside largest (%) | AMD pieces with joined walls kept |
+|---|---:|---:|---:|
+| Decoded | 81 | 0.5007 | Same input |
+| Dual contouring | 44 | 14.3546 | Same input |
+| Inner-shell cut | 16,347 | 2.9198 | 7 |
+| Simplify | 53 | 1.2024 | — |
+| Deduplicate and repair | 53 | 1.2025 | — |
+| Small-component filter | 53 | 1.2025 | — |
+| Fill and remove degenerates, before UVs | 53 | 1.2831 | 3 |
+| Exported GLB | 53 | 1.2831 | Geometry-only replay |
+
+Simplification reduced the count to 53. Repair, small-component filtering and export each retained that count. On the frozen remesh, the control reproduced the stock candidate sizes and votes, then kept both joined walls while removing the same 420,398 separate-shell faces. Only 0.0072% of its final area lay outside the largest piece. Dashes denote unmeasured control stages.
+
+| Tested silos shell (faces) | CuMesh points seeing out (of 1,024) | Embree points seeing out (of 1,024) | Extra CuMesh hits (of 1,048,576 rays) |
+|---:|---:|---:|---:|
+| 380,286 | 333 | 446 | 406 |
+| 315,975 | 431 | 566 | 417 |
+
+CuMesh and Embree both fell below the 717-point keep threshold on each shell. NVIDIA also cut joined faces (724,949) and removed a similar fraction of the remesh overall (38.73% versus AMD's 37.76%). The AMD mask shows how a cut leaves thousands of disconnected islands. The NVIDIA archive lacks intermediate arrays, so the location of its cuts and how many islands survived each later stage are unknown.
+
+The current GLB had 53 pieces (archived AMD 59, RTX 4090 10). Its mean symmetric sampled distance to the 4090 GLB was **0.188% of the diagonal** (p95 0.383%). Its total area was 2.48289 square model units, within 0.11% of NVIDIA's 2.48035. Preserving the walls raised it to 3.51647 while lowering the piece count. Fewer pieces alone would therefore give a misleading picture of silos parity.
+
+**Evidence.** Host run `projects/gpu-jobs/fragments/silos.OQ3w3r/`. The launcher logged active int8 GEMMs at `launcher.log:40`, the cut at `launcher.log:53` and completion in 172 s at `launcher.log:58`. The stage and parent/child measurements are in `origin/pieces.json`, the same-ray comparison in `origin/rays.json` and the GLB comparison in `origin/parity/parity.json`. The control's `classifier.json` records its forced keep decisions.
 
 ## Archived comparisons
 
@@ -77,7 +110,7 @@ Capture sites are `pixal3d_glb.py:692` (decoded through pre-UV), `pixal3d_server
 
 ## CPU findings
 
-The pinned CuMesh intersection predicate can report a hit on the wrong side of a small triangle's diagonal. I compiled the original `Triangle::ray_intersect` and `safe_divide` functions as C++ on CPU from the wheel build checkout. Both headers match the pinned upstream revision `189950a5`. This gives a concrete reason that a discrepancy between geometric ray tracing and the ROCm kernel would need further attribution.
+The pinned CuMesh intersection predicate can report a hit on the wrong side of a small triangle's diagonal. I compiled the original `Triangle::ray_intersect` and `safe_divide` functions as C++ on CPU from the wheel build checkout. Both headers match the pinned upstream revision `189950a5`.
 
 The synthetic right triangle has vertices `(0,0,0), (s,0,0), (0,s,0)`. The ray starts at `(0.8s,0.8s,-0.1)` and travels along positive Z. Its true intersection with the plane is outside the triangle at both scales.
 
@@ -119,12 +152,12 @@ Outputs are in `projects/gpu-jobs/fragments/barn.JVWTb5/predicate.3vdfN9/`. `ori
 
 `frag_build_predicate.py` built `projects/gpu-jobs/fragments/unclamped-v1/` offline from the installed wheel's retained HIP build. The leaf's clamped reciprocal was replaced with division by the actual determinant, with an exact-zero determinant treated as a miss. A control recompile reproduced the installed host and gfx1201 executable code sections. Comparing the control with the experiment, only the BVH GPU code object's executable section differed. The replay verified both extension files against the build manifest and loaded the private extension in its own process. All 37 CPU tests passed, including the original-versus-retraced ray comparison.
 
-### Silos stage measurement awaiting host
+### Completed silos capture and control
 
-The archived silos runs removed similar numbers of joined faces but ended with 59 and 10 pieces. One current AMD capture establishes which stage introduces pieces. If it cuts joined faces, one replay on the same remesh preserves those faces and measures the difference. The batch also obtains a current GLB comparison to NVIDIA and checks the recorded hollow votes with CPU Embree.
+The manager ran one capture, one fixed-remesh control and the measurements under the shared GPU lock from 16:04 to 16:07. The batch exited 0 under a 25 GB outer cap.
 
 ```bash
 /usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/rocm-tests/tools/frag_job.sh origin silos
 ```
 
-Budget approximately 4–5 minutes including measurement (archived silos generation took 201 seconds). Capture runs under `MemoryMax=24G`. Replay, parity and mesh analysis each use `MemoryMax=8G`. All scopes use `MemorySwapMax=0`. The capture directory is recorded in `projects/gpu-jobs/fragments/silos.latest`. Its `origin/pieces.json` holds the seven stage counts, component areas, shell-mask split counts, GLB measurement and any control results. `origin/parity/parity.json` records the surface distance.
+The script limited capture with `MemoryMax=24G` and replay, parity and mesh analysis with `MemoryMax=8G`. All scopes used `MemorySwapMax=0`.
