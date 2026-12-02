@@ -6,7 +6,7 @@ root=$(cd -- "$tools/../.." && pwd)
 jobs="$root/projects/gpu-jobs/fix-hi3d"
 gpu="$root/code/venvs/pixal3d/bin/python"
 hub="$root/code/venvs/hub/bin/python"
-case ${1:-} in capture|replay|drone|verify) mode=$1 ;; *) exit 2 ;; esac
+case ${1:-} in capture|replay|drone|verify|bisect) mode=$1 ;; *) exit 2 ;; esac
 mkdir -p "$jobs"
 run=$(mktemp -d "$jobs/$mode.XXXXXX")
 echo "$run"
@@ -41,12 +41,19 @@ case "$mode" in
         grep -rhE --include='*.log' '\[hi3d capture\] sdpa_(windows|spans) returned' "$logs"
         exit "$status"
         ;;
-    replay)
+    replay|bisect)
         frozen=$(readlink -e "$jobs/frozen")
         sha256sum -c "$frozen/latent.sha256"
         cd "$root/code/pixal3d"
         export TRITON_CACHE_DIR="$root/code/venvs/pixal3d/triton-cache"
         export FLEX_GEMM_AUTOTUNE_CACHE_PATH="$root/code/pixal3d/autotune_cache.json"
+        if [[ $mode == bisect ]]; then
+            for budget in 12288 8192; do
+                "$gpu" "$tools/hi3d_bisect.py" prefix "$run" "$budget"
+            done
+            "$gpu" "$tools/hi3d_bisect.py" diagnose "$run"
+            exit 0
+        fi
         for budget in 12288 8192; do
             "$gpu" "$tools/hi3d_field_replay.py" decode "$frozen/bunker-p3.pt" "$budget" "$run/$budget"
         done

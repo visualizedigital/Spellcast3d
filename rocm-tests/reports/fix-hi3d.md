@@ -1,6 +1,34 @@
 # Hi3D review fixes on ROCm
 
-**The first RX replay failed same-card slab invariance.** The two runs agreed on every coordinate and the transform, but 20 corner logits changed sign. Hi3D `71a1852` fixes another source of budget-dependent arithmetic in the upsample projection. Its CPU regression passes. RX validation and the warm drone rerun await the host. Reviewed 2026-12-01.
+**The first observed RX divergence is the output of the first large convolution in the final-level ResNet.** The full field at each budget is byte-identical before and after the projection change in Hi3D `71a1852`. The drone passed. The exact convolution operation responsible for the cross-budget difference awaits the focused RX bisection below. Reviewed 2026-12-01.
+
+## ▌ RX verification and first divergent layer
+
+The manager ran `verify.ixhFtN` at 20:13–20:17 under the shared lock and 25 GiB cap. Replay exited 1, and the drone exited 0. Parent `c58504d` pins Hi3D `71a1852`. [Job status](../../projects/gpu-jobs/fix-hi3d/verify.ixhFtN/status.json)
+
+| Comparison | Result |
+|---|---|
+| 12,288 vs. 8,192 MiB | 253,692,587 of 264,086,400 field elements differ, maximum absolute error 0.02178955078125, 20 corner-logit sign changes |
+| Two fresh 8,192 MiB decodes | Every field bit, coordinate, matrix entry and sweep fingerprint matches |
+| Local vs. fixed child projection on the RX | 0 differing FP16 elements in 3,012,186 × 128 and 1,978,718 × 128 elements |
+| Prior vs. patched decoder at each budget | `cmp` matched both complete `values.npy` files between `replay.gsOIgj` and `replay.dMpHLo` |
+| Warm drone vs. archived baseline | 145.3 vs. 147.2 s item, 169.4 vs. 173.7 s batch, 1 welded component, 293,476 faces |
+
+The **first 25** of 42 fingerprints match across budgets, including every recorded normalization statistic up through sweep 14 and the sampled convolution input at sweep 15. The first difference is `15-resnet1-L3/conv-output` (128→128 channels, two slabs versus four). Its stored hidden rows and the subsequent normalization statistics then differ. Every 1,024th core row was sampled at the convolution boundary. All 6,602,160 saved final coordinates are unique and in lexicographic order. [Cross-budget comparison](../../projects/gpu-jobs/fix-hi3d/replay.dMpHLo/comparison.json) · [Fixed-budget control](../../projects/gpu-jobs/fix-hi3d/replay.dMpHLo/repeat-comparison.json) · [Drone result](../../projects/gpu-jobs/fix-hi3d/drone.5mTSVB/timing.json)
+
+### Next RX run
+
+`hi3d_fix_job.sh bisect` stops each budget's production decode at sweep 15. It hashes every earlier stored feature row before GroupNorm, the statistics, latent geometry and upsampled coordinates and source indices. For sweep 15 it compares every convolution input bit and coordinate, including both budgets' halos, and every owned output bit against its corresponding high-budget row. The job records the first mismatching global row, channel and slab. Archived window lengths and the original output samples check reproducibility.
+
+On the first affected pair of slabs it replays the production convolution with the saved operands. An ATen observer follows up to six differing output elements through their center and mirrored neighbor gathers, FP32 products, additions and output cast. Each reconstructed result must match the bits recorded during its production prefix. If a product differs with identical source coordinates and features, an additional control puts that same feature in both observed row positions of a single GEMM. [Bisection driver](../tools/hi3d_bisect.py)
+
+```sh
+/usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /usr/bin/systemd-run --user --scope -q -p MemoryMax=25G -p MemorySwapMax=0 /home/ryan/spellcast3d-rocm/rocm-tests/tools/hi3d_fix_job.sh bisect
+```
+
+Allow **1–3 minutes** and about 4.0 GB of scratch disk. The printed `projects/gpu-jobs/fix-hi3d/bisect.*` directory contains `bisection.json` for the prefix and slab comparisons, `operations.json` for the per-offset trace and GEMM control, and `job.log`. The real operator trace and the two-budget comparison were exercised on CPU with known neighbor maps, a deliberately position-sensitive test convolution and a signed-zero mismatch. The next full-field verification follows a measured cause and fix.
+
+---
 
 ## ▌ CUDA contract and first RX replay
 
@@ -35,7 +63,7 @@ Rechecking the saved fields on CPU reproduced the original comparison. The drone
 | 338–387 | 0.0002528 |
 | 392–409 | 0.0004540 |
 
-The increases bracket the first low-budget slab cuts of the first ResNet block, near x=314 for its shortcut read and x=391 for its normalized input. Both reads recomputed child features. Previously `ChildSource.get()` planned fresh projection tiles starting at the requested parent box, so one parent could change both GEMM height and position between those reads and the initial moments sweep. The tile dependency is confirmed in code and on CPU. Its contribution to the RX discrepancy is a hypothesis pending the projection probe and full replay. [Per-x counts and squared errors](../../projects/gpu-jobs/fix-hi3d/field-error-by-x.npy)
+The increases bracket the first low-budget slab cuts of the first ResNet block, near x=314 for its shortcut read and x=391 for its normalized input. These locations motivated testing `ChildSource.get()`, which planned projection tiles starting at the requested parent box. Fixing tile membership and GEMM row position produced identical before/after fields at each budget on this input. [Per-x counts and squared errors](../../projects/gpu-jobs/fix-hi3d/field-error-by-x.npy)
 
 ---
 
@@ -73,6 +101,7 @@ Run from the superproject root.
 
 ```sh
 env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=code/hi3d code/venvs/pixal3d/bin/python -B -m unittest discover -s code/hi3d/tests -v
+env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 code/venvs/pixal3d/bin/python -B code/tests/test_hi3d_bisection.py -v
 code/venvs/hub/bin/python -B -m pytest -q code/tests/test_omnitexture_import.py
 code/venvs/pixal3d/bin/python -B rocm-tests/tools/attn_hi3d_test.py -v
 ```
@@ -80,6 +109,7 @@ code/venvs/pixal3d/bin/python -B rocm-tests/tools/attn_hi3d_test.py -v
 | Suite | Passed |
 |---|---:|
 | Hi3D regressions in `code/hi3d/tests/test_review_regressions.py` | 5 |
+| Bisection regressions in `code/tests/test_hi3d_bisection.py` | 3 |
 | Existing imported-mesh regression | 3 |
 | Existing Hi3D launcher attention-hook regression | 1 |
 
@@ -89,9 +119,9 @@ The initial scratch preflight requested an installer pin receipt unavailable for
 
 ---
 
-## ▌ RX jobs and acceptance
+## ▌ Completed RX verification batch
 
-Run one batch. It reuses the checksummed capture, runs the two budgets in fresh processes and then runs the drone through `run_pixal3d_batch.py`. Each job records its own exit status even if the other fails. The printed `verify.*` directory contains `replay.path`, `drone.path`, `status.json` and `job.log`. All attempts live under `projects/gpu-jobs/fix-hi3d/`.
+The completed batch reused the checksummed capture, ran the two budgets in fresh processes and then ran the drone through `run_pixal3d_batch.py`. The `verify.ixhFtN` directory contains `replay.path`, `drone.path`, `status.json` and `job.log`. All attempts live under `projects/gpu-jobs/fix-hi3d/`.
 
 ```sh
 /usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /usr/bin/systemd-run --user --scope -q -p MemoryMax=25G -p MemorySwapMax=0 /home/ryan/spellcast3d-rocm/rocm-tests/tools/hi3d_fix_job.sh verify
@@ -106,7 +136,7 @@ In each decode, the probe at `rocm-tests/tools/hi3d_field_replay.py:27` reruns t
 
 If the cross-budget comparison fails, the batch automatically repeats 8,192 MiB once in a fresh process and writes `repeat-comparison.json`, requiring an identical partition for this control. The batch still reports the initial failure and proceeds to the drone. CPU preflight checked both comparison modes, signed-zero rejection, the old/fixed probe on synthetic parent features and all four replay/drone success and failure combinations.
 
-The older bunker run reached **6,635,452** decoded points on pass three. The warm optimized drone reached 3,327,598, below the 4,194,304-row threshold for 128 FP32 channels. Its archived GLB had 293,800 faces in one welded piece and its launcher batch took 173.7 s. Those figures are baselines. Fresh timing and component count are pending. The drone job uses the shared driver's `--attempt-dir` option and labels connected components under an 8 GiB no-swap scope. [Drone baseline](hi3d-attention.md)
+The older bunker run reached **6,635,452** decoded points on pass three. The warm optimized drone baseline reached 3,327,598, below the 4,194,304-row threshold for 128 FP32 channels. Its archived GLB had 293,800 faces in one welded piece and its launcher batch took 173.7 s. The drone job uses the shared driver's `--attempt-dir` option and labels connected components under an 8 GiB no-swap scope. [Drone baseline](hi3d-attention.md)
 
 All models are local. Model download size is **0 GB**. Two complete dumps take about 2.3 GB, plus about 1.1 GB if the repeat is needed.
 
@@ -114,9 +144,9 @@ All models are local. Model download size is **0 GB**. Two complete dumps take a
 
 ## ▌ Remaining work
 
-- Record RX projection probe results, replay equality, drone time and welded component count after the combined host job. The completed bunker capture supplies the backend-call evidence.
+- Use the RX bisection to identify the first differing operation in sweep 15, correct it, and verify both complete fields before meshing.
 - On the eventual RTX with the fork installed, run `sparc3d.nn.fused.check(torch.device("cuda"))` and require its success flag. The CPU predicate check covers the cancellation decision only. For a checkout with this layout, the exact invocation is below.
-- The manager owns the parent gitlink update from `bd8a9a0` to `71a1852`. Future publication needs the updated Hi3D source and the parent revision that pins it. The installed HIP wheels can be reused.
+- Parent `c58504d` contains the gitlink for `71a1852`. Future publication needs the verified Hi3D source and its parent pin. The installed HIP wheels can be reused.
 
 ```sh
 /usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock env PYTHONPATH=/home/ryan/spellcast3d-rocm/code/hi3d /home/ryan/spellcast3d-rocm/code/venvs/pixal3d/bin/python -c 'import torch; from sparc3d.nn import fused; assert torch.version.cuda and not torch.version.hip; ok, why = fused.check(torch.device("cuda")); print(ok, why); raise SystemExit(int(not ok))'

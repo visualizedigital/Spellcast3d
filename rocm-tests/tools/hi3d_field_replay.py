@@ -47,7 +47,7 @@ def projection_probe(source, fetched, current, get):
                 different_elements=int(torch.stack(counts).sum()), max_abs=float(torch.stack(errors).max()))
 
 
-def decode(latent, budget, out):
+def load_decoder(latent, budget):
     import torch
 
     sys.path[:0] = [str(ROOT / "code/hi3d"), str(ROOT / "code/pixal3d")]
@@ -71,6 +71,16 @@ def decode(latent, budget, out):
     plan = BudgetPlan(budget, device)
     plan.check_floor(len(frozen["coords"]))
     decoder = streamed.StreamedDecoder(vae.decoder, plan, device, trace=True)
+    return decoder, frozen, digest, arch
+
+
+def decode(latent, budget, out):
+    import torch
+
+    decoder, frozen, digest, arch = load_decoder(latent, budget)
+    from sparc3d.models.autoencoders import streamed
+
+    device = decoder.device
     large_windows = []
     original = streamed.sparse_conv
     plan_pieces = decoder._pieces
@@ -110,7 +120,7 @@ def decode(latent, budget, out):
         current = get(source, fetched)
         sweep = decoder.sweeps[-1]
         if (not projection and sweep["sweep"] == "resnet1" and sweep["slabs"] > 1
-                and sweep.get("large_calls", 0) == 1 and sweep["level"] == vae.decoder.num_stages - 1):
+                and sweep.get("large_calls", 0) == 1 and sweep["level"] == decoder.decoder.num_stages - 1):
             projection.update(projection_probe(source, fetched, current, get))
         return current
 
