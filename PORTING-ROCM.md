@@ -200,6 +200,12 @@ three Codex fix workers (G Hi3D, H installer, I UI/evidence/licences) fixed them
 - [x] UI: the "faster image generation" switch no longer promises a speed-up on HIP; AGPL source link in the hub header
       in remote mode. nvdiffrast notices + full licence verified. Parity metric now point-to-triangle + area +
       components + materials (barn: 0.12% mean distance, 45% less area, 185 vs 2 pieces)
+- [x] Re-review (round 3) found 8 issues in the fixes; all fixed and verified (2026-12-01): per-vendor GPU visibility,
+      model repair replaces bad snapshot entries, full verification covers derived dtype/int8 copies, slow checks off
+      the hub's event loop, calibration v4 honours `PIXAL3D_HI3D_INT8` and warms Hi3D's RowProduct (fresh-process replay:
+      0 compiles), AMD manifests load lazily, CUDA flex_gemm path restored exactly, public evidence JSONs in
+      `rocm-tests/evidence/`. Main checkout recalibrated to v4
+- [ ] RTX: run `rocm-tests/tools/hi3d_fix_job.sh cuda-flex` and the fork's int8 / fused self-checks
 - [ ] **Owner**: send `rocm-tests/triflow-delivery/` (TriFlow 643d8dc + change supplement + cover note) to TriFlow's
       Exhibit A contributor and keep the delivery record (ADPNCL §3.4(b))
 - [ ] **Owner**: approve publishing the five HIP wheels as release assets (tag `rocm-wheels-1`) so a clean install works
