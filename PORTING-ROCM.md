@@ -157,8 +157,8 @@ driver. Results: `rocm-tests/parity/` (`parity.json`, a two-row render per prop)
       but correcting it flips no keep/cut decision and makes the barn worse (357), so the wheel stays as shipped.
       Shapes still match NVIDIA (0.19-0.21% of the diagonal). Instrumentation: `PIXAL3D_*` capture env in the launcher,
       `rocm-tests/tools/frag_*`
-- [ ] User decision: an opt-in "preserve joined interior walls" option (barn 185 -> 2, silos 53 -> 3 pieces, but the
-      silos keep 42% more surface than NVIDIA's). Not built
+- [x] Decided 2026-12-01 (user): **no** "preserve joined interior walls" option; the hidden inner walls would be
+      wasted faces/texture and compute. Keep upstream's cut
 - [x] Speed fixes (2026-12-01): Hi3D's fused kernels were off on AMD (their check failed on one cancelling element
       of 78,144; `rint` missing from Triton's AMD libdevice): fixed. Pixal3D's int8 GEMMs failed to compile (`rint`):
       fixed, Hi3D's weights 3.5 -> 2.1 GB on the card. Drone Hi3D 227 -> 200 s; **barn Hi3D 1,367 -> 635 s**
