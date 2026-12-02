@@ -91,14 +91,36 @@ def test_rocm_preflight_ignores_the_cuda_linker_stub(amd, monkeypatch):
     assert calls == [None] and not report.blocked
 
 
+@pytest.mark.parametrize("build", [components.ROCM, components.CU128])
+def test_forge_installs_and_keeps_the_selected_torch(build, monkeypatch):
+    monkeypatch.setattr(components, "torch_build", lambda: build)
+    monkeypatch.setattr(components, "share_torch_files", lambda *_: None)
+    ctx = Ctx(Output(), dry_run=True, base_python=Path(sys.executable))
+    monkeypatch.setattr(ctx, "env", lambda tool, extra=None: extra or {})
+    commands = []
+    monkeypatch.setattr(ctx, "run", lambda argv, **kw: commands.append((argv, kw["env"])))
+    components.Forge().install(ctx)
+    torch_install, (setup, env), (verify, _) = commands
+    assert all(pin in torch_install[0] for pin in build.torch)
+    assert "launch.py" in setup and "--exit" in setup
+    if build is components.ROCM:
+        assert torch_install[0][-2:] == ["--extra-index-url", build.index]
+        assert set(components.Forge.rocm_preprocessors) <= set(torch_install[0])
+        assert set(build.torch) <= set(Path(env["PIP_CONSTRAINT"]).read_text().splitlines())
+        assert "torch.version.hip" in verify[-1]
+    else:
+        assert torch_install[0][-2:] == ["--index-url", build.index]
+        assert set(components.Forge.rocm_preprocessors).isdisjoint(torch_install[0])
+        assert "PIP_CONSTRAINT" not in env and "torch.version.hip" not in verify[-1]
+
+
 def test_rocm_adapter_uses_sdpa_and_reports_unknown_usage(amd):
     spec = Pixal3DAdapter().launch_spec(12345, {"pixal3d": {"attn_backend": "flash_attn", "sage": True}})
     assert spec.argv[spec.argv.index("--attn-backend") + 1] == "sdpa"
     assert spec.argv[spec.argv.index("--sage") + 1] == "off"
+    assert components.Triflow().supported(AMD) == components.Lato2().supported(AMD) == (True, "")
     assert AMD.to_dict()["vram_used_mb"] is None and AMD.to_dict()["arch"] == "gfx1201"
-    for component in (components.Forge(), components.Qwen(), components.Triflow(), components.Lato2()):
-        ok, reason = component.supported(AMD)
-        assert not ok and "ROCm" in reason
+    assert components.Forge().supported(AMD) == components.Qwen().supported(AMD) == (True, "")
 
 
 def test_pixal3d_verification_checks_only_the_hip_dependencies(monkeypatch):

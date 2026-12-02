@@ -40,19 +40,18 @@ GLIBC_MIN = (2, 35)
 # Linux: shared libraries a tool loads from the system - the library, the Debian / Ubuntu package that brings it,
 # the tools that cannot work without it. Only what a tool's own binaries name as needed (Qwen-Image's engine: GCC's
 # OpenMP runtime; Forge Neo: its OpenCV's desktop libraries) or what a tool was SEEN to fail for on a minimal system
-# (TriFlow: the open3d that TRELLIS imports loads X11 and OpenGL, the pyglet under its renderer loads GLU) belongs
+# (TriFlow: the open3d that TRELLIS imports loads X11 and OpenGL) belongs
 # here: a library named on a guess keeps a tool from installing for nothing.
 SYSTEM_LIBRARIES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("libgomp.so.1", "libgomp1", (paths.QWEN,)),
     ("libX11.so.6", "libx11-6", (paths.TRIFLOW, paths.FORGE)),
     ("libGL.so.1", "libgl1", (paths.TRIFLOW, paths.FORGE)),
-    ("libGLU.so.1", "libglu1-mesa", (paths.TRIFLOW,)),
     ("libglib-2.0.so.0", "libglib2.0-0", (paths.FORGE,)),
 )
 # Linux: the tools whose GPU kernels are Triton's (PyTorch's own dependency there). Triton builds a small launcher in
 # C for each kernel at its first use, with the system's compiler, and links it to the NVIDIA driver's library, so
 # these tools cannot work without a compiler - and the Debian / Ubuntu package that brings one with the C library's
-# headers. (LATO.2 has Triton in its venv and never calls it.)
+# headers. (LATO.2 needs Triton on ROCm for flex_gemm.)
 TRITON_TOOLS = (paths.PIXAL3D, paths.TRIFLOW)
 C_COMPILER_PACKAGE = "build-essential"
 DRIVER_LIBRARY = "libcuda.so.1"
@@ -246,7 +245,8 @@ def _check_system(r: Report, todo: list[Component], gpu_info: gpu.GpuInfo | None
                        f"{version}.".rstrip(" ."))
         return
     known = system_libraries()
-    compiling = [c.id for c in todo if c.id in TRITON_TOOLS]
+    triton_tools = (*TRITON_TOOLS, paths.LATO2) if gpu_info and gpu_info.amd else TRITON_TOOLS
+    compiling = [c.id for c in todo if c.id in triton_tools]
     cuda_library = None if gpu_info and gpu_info.amd else (known or {}).get(DRIVER_LIBRARY)
     problem = c_compiler_problem(cuda_library) if compiling else None
     for c in todo:      # a tool is told everything it lacks at once

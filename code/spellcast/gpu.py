@@ -308,10 +308,15 @@ def triflow_supported(gpu: GpuInfo | None) -> tuple[bool, str]:
 
 def _retopo_supported(gpu: GpuInfo | None, name: str, min_cc: float) -> tuple[bool, str]:
     if gpu is None:
+        if os.name != "nt":
+            return False, (f"{name} needs a supported NVIDIA or AMD GPU. Check the graphics driver. "
+                           "Instant Meshes runs on the CPU.")
         return False, (f"No NVIDIA GPU was found. {name} needs an NVIDIA GTX 1060 or newer; Instant Meshes "
                        f"(on the CPU) still makes clean meshes.")
     if gpu.amd:
-        return False, f"{name} is not available on ROCm yet. Instant Meshes runs on the CPU."
+        if os.name != "nt" and gpu.arch == "gfx1201":
+            return True, ""
+        return False, f"{name}'s ROCm wheels target gfx1201 on Linux ({gpu.name}, {gpu.arch})."
     if gpu.compute_cap < min_cc:
         # plain words for the artist (the page shows it on the method's button); the log has gpu.sm
         return False, (f"Your graphics card ({gpu.name}) is too old for {name}: it needs a GTX 1060 or newer. "
@@ -321,7 +326,9 @@ def _retopo_supported(gpu: GpuInfo | None, name: str, min_cc: float) -> tuple[bo
 
 def forge_supported(gpu: GpuInfo | None) -> tuple[bool, str]:
     if gpu is not None and gpu.amd:
-        return False, "Forge Neo is not available on ROCm yet. Bring your own images to the Images stage."
+        if os.name != "nt" and gpu.arch == "gfx1201":
+            return True, ""
+        return False, f"Forge Neo's ROCm installation targets gfx1201 on Linux ({gpu.name}, {gpu.arch})."
     if gpu is None:
         return False, ("No NVIDIA graphics card was found (or its driver is not installed). Forge Neo needs "
                        "one to make images; you can still bring your own images. If this PC has an NVIDIA "

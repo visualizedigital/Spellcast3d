@@ -125,13 +125,15 @@ def requirements_elsewhere(lines: list[str]) -> list[str]:
                    if _requirement_key(pin) not in named and any(line.strip().startswith(asks) for line in kept)]
 
 
-def requirements_here(ctx: Ctx, file: Path) -> Path:
+def requirements_here(ctx: Ctx, file: Path, *, omit: tuple[str, ...] = ()) -> Path:
     """A requirements (or constraints) file as this system installs it: the file itself on Windows, elsewhere a copy
     in code/tmp (requirements_elsewhere)."""
     if os.name == "nt" or not file.is_file():
         return file
     kept = requirements_elsewhere(file.read_text(encoding="utf-8").splitlines())
-    here = paths.INSTALL_TMP / file.name
+    if omit:
+        kept = [line for line in kept if _requirement_key(line) not in omit]
+    here = paths.INSTALL_TMP / (f"rocm-{file.name}" if omit else file.name)
     if not ctx.dry_run:
         here.parent.mkdir(parents=True, exist_ok=True)
         here.write_text("\n".join(kept) + "\n", encoding="utf-8")
@@ -600,34 +602,49 @@ class Forge(Component):
     marker = "launch.py"
     uses_gpu = True
     needs_torch = True
+    # Its legacy ControlNet extension installs these without versions. Newer releases
+    # need a newer protobuf or Pillow than Forge's pinned requirements permit.
+    rocm_preprocessors = ("onnx==1.19.1", "reportlab==4.5.1")
 
     def inputs(self) -> dict[str, str]:
-        return {"source": state.source_version(paths.FORGE_DIR, ("requirements.txt", "modules/launch_utils.py")),
-                "torch": " ".join(torch_build().torch), "gradio": FORGE_GRADIO}
+        build = torch_build()
+        pins = {"source": state.source_version(paths.FORGE_DIR, ("requirements.txt", "modules/launch_utils.py")),
+                "torch": " ".join(build.torch), "gradio": FORGE_GRADIO}
+        if build is ROCM:
+            pins["preprocessors"] = " ".join(self.rocm_preprocessors)
+        return pins
 
     def supported(self, gpu_info: gpu.GpuInfo | None) -> tuple[bool, str]:
         return gpu.forge_supported(gpu_info)
 
     def install(self, ctx: Ctx) -> None:
-        ctx.step("Downloading PyTorch (3.5 GB)", until=0.6)
         build = torch_build()
-        ctx.pip(self.id, *build.torch, "--index-url", build.index, fail=_download_failed(self.title))
+        ctx.step("Installing ROCm PyTorch" if build is ROCM else "Downloading PyTorch (3.5 GB)", until=0.6)
+        index_flag = "--extra-index-url" if build is ROCM else "--index-url"
+        extras = self.rocm_preprocessors if build is ROCM else ()
+        ctx.pip(self.id, *build.torch, *extras, index_flag, build.index, fail=_download_failed(self.title))
         self._seed_config(ctx)
         # Forge's own installer: requirements, gradio, built-in extensions. --exit stops it before
         # the web UI starts; SD_WEBUI_RESTARTING keeps it from opening a browser.
         ctx.step("Installing Forge Neo's packages", until=0.97)
+        env = {"SD_WEBUI_RESTARTING": "1", "WEBUI_LAUNCH_LIVE_OUTPUT": "1"}
+        if build is ROCM:
+            # Extensions run their own pip commands. Keep those on the installed TheRock ABI.
+            env["PIP_CONSTRAINT"] = str(prebuilt.ROCM_DIR / "constraints-rocm.txt")
         ctx.run([self._python(), "launch.py", "--exit", "--skip-python-version-check", "--skip-version-check"],
                 cwd=paths.FORGE_DIR,
-                env=ctx.env(self.id, {"SD_WEBUI_RESTARTING": "1", "WEBUI_LAUNCH_LIVE_OUTPUT": "1"}),
+                env=ctx.env(self.id, env),
                 fail=f"Forge Neo's own setup step failed. Check your internet connection and start Spellcast3D "
                      f"again. {LOG_HINT}")
         ctx.step("Sharing identical files with the other tools", until=0.99)
         share_torch_files(ctx, self.id)
         ctx.step("Checking the installation", until=1.0)
-        self._verify(ctx, "import torch, gradio\n"
-                          "print('torch', torch.__version__, '| CUDA available:', torch.cuda.is_available(),"
+        hip_check = ("if not torch.version.hip: raise SystemExit('Expected ROCm PyTorch for Forge Neo')\n"
+                     if build is ROCM else "")
+        self._verify(ctx, "import torch, gradio\n" + hip_check +
+                          "print('torch', torch.__version__, '| GPU available:', torch.cuda.is_available(),"
                           " '| gradio', gradio.__version__)\n"
-                          "if not torch.cuda.is_available(): raise SystemExit('PyTorch cannot use the NVIDIA GPU')\n"
+                          "if not torch.cuda.is_available(): raise SystemExit('PyTorch cannot use the graphics card')\n"
                           f"if gradio.__version__ != '{FORGE_GRADIO}':"
                           f" raise SystemExit('expected gradio {FORGE_GRADIO}, found ' + gradio.__version__)")
 
@@ -1759,7 +1776,16 @@ class _RetopoTool(_PinnedModels):
     torch_extras: tuple[str, ...] = ()      # installed with torch from the PyTorch index (PyPI has other builds)
     wheels: tuple[Path, ...] = ()
     wheel_projects: tuple[str, ...] = ()    # ... as install/wheels.py names them: a download each on Linux
+    rocm_wheels: tuple[str, ...] = ()
+    rocm_downloads: tuple[str, ...] = ()
     verify_code = ""
+    rocm_verify_code = ""
+
+    def _wheel_plan(self) -> tuple[tuple[str, ...], tuple[Path, ...]]:
+        if torch_build() is ROCM:
+            local = [p for p in prebuilt.rocm_files() if p.name.split("-")[0] in self.rocm_wheels]
+            return self.rocm_downloads, (*local, *(prebuilt.file(n) for n in self.rocm_downloads))
+        return (() if os.name == "nt" else self.wheel_projects), self.wheels
 
     def requirement_files(self) -> dict[str, Path]:
         return {"requirements": INSTALL_DIR / f"requirements-{self.id}.txt",
@@ -1769,12 +1795,15 @@ class _RetopoTool(_PinnedModels):
     def inputs(self) -> dict[str, str]:
         files = self.requirement_files()
         build = torch_build()
+        downloads, wheels = self._wheel_plan()
+        extras = build.pixal_extras if build is ROCM else self.torch_extras
+        pins = [prebuilt.pin(n) for n in downloads]
+        pins.extend(f"{w.name}={wheel_sha256(w)}" for w in wheels if os.name == "nt" or w.parent == prebuilt.ROCM_DIR)
         return {"source": state.source_version(self.submodule, self.source_files),
-                "torch": " ".join(build.torch + self.torch_extras + build.over),
+                "torch": " ".join(build.torch + extras + build.over),
                 **{key: state.file_sha256(path) for key, path in files.items()
                    if key == "requirements" or path.is_file()},
-                "wheels": (" ".join(f"{w.name}={wheel_sha256(w)}" for w in self.wheels) if os.name == "nt"
-                           else " ".join(map(prebuilt.pin, self.wheel_projects)))}
+                "wheels": " ".join(pins)}
 
     def prepare(self, ctx: Ctx) -> None:
         super().prepare(ctx)
@@ -1783,13 +1812,19 @@ class _RetopoTool(_PinnedModels):
     def _prepare_files(self, ctx: Ctx) -> None:
         """Its requirement file and wheels must be here (Windows - Pixal3D's wheels: code/pixal3d checked out;
         Linux: downloaded where they are not)."""
-        fetch_wheels(ctx, () if os.name == "nt" else self.wheel_projects, self.title)
-        if any(w.parent == PIXAL3D_WHL for w in self.wheels):
+        downloads, wheels = self._wheel_plan()
+        fetch_wheels(ctx, downloads, self.title)
+        if any(w.parent == PIXAL3D_WHL for w in wheels):
             checkout_submodule(ctx, paths.PIXAL3D_DIR, "install.py", "Pixal3D")     # for its prebuilt wheels
-        lacking = [p for p in (self.requirement_files()["requirements"], *self.wheels) if not p.is_file()]
+        lacking = [p for p in (self.requirement_files()["requirements"], *wheels) if not p.is_file()]
         missing = [_root_rel(p) for p in lacking]
         if missing and not ctx.dry_run:
             are = "is" if len(missing) == 1 else "are"
+            hip_missing = [p for p in lacking if p.parent == prebuilt.ROCM_DIR]
+            if hip_missing:
+                project = hip_missing[0].name.split("-")[0]
+                raise InstallError(f"Missing {hip_missing[0].name}. Build it with "
+                                   f"code/release/wheels-rocm/{project}/build_{project}_rocm.sh.")
             if set(lacking) <= {prebuilt.file(project) for project in prebuilt.PIXAL3D_DOWNLOADS}:
                 raise InstallError(f"{', '.join(missing)} {are} missing: Pixal3D's installation downloads "
                                    f"{'it' if len(missing) == 1 else 'them'}, and it has not finished. {self.title} "
@@ -1803,7 +1838,9 @@ class _RetopoTool(_PinnedModels):
         # From pip's shared cache when another tool installed the same torch: nothing is downloaded again.
         ctx.step("Installing PyTorch (3.5 GB, downloaded only once for all tools)", until=0.3)
         build = torch_build()
-        ctx.pip(self.id, *build.torch, *self.torch_extras, "--index-url", build.index,
+        extras = build.pixal_extras if build is ROCM else self.torch_extras
+        index_flag = "--extra-index-url" if build is ROCM else "--index-url"
+        ctx.pip(self.id, *build.torch, *extras, index_flag, build.index,
                 fail=_download_failed(self.title))
         self._share_files(ctx, "PyTorch", until=0.35)
         ctx.step(f"Installing {self.title}'s packages", until=0.6)
@@ -1812,13 +1849,20 @@ class _RetopoTool(_PinnedModels):
         self._share_files(ctx, "its packages", until=0.65)
         self._fetch_models(ctx, until=0.97)
         ctx.step("Checking the installation", until=1.0)
-        self._verify(ctx, self.verify_code)
+        check = self.verify_code
+        if build is ROCM:
+            check = ("import torch, flex_gemm, fastapi, uvicorn, trimesh\n"
+                     "assert torch.version.hip and torch.cuda.is_available(), 'PyTorch cannot use the AMD GPU'\n"
+                     + self.rocm_verify_code + "\n"
+                     "print('ROCm packages OK:', torch.cuda.get_device_name(0))")
+        self._verify(ctx, check)
 
     def repair(self, ctx: Ctx) -> None:
         self._fetch_models(ctx, until=1.0)
 
     def _pip_packages(self, ctx: Ctx) -> None:
-        files = {key: requirements_here(ctx, path) for key, path in self.requirement_files().items()}
+        omit = ("spconv-cu126", "cumm-cu126") if torch_build() is ROCM else ()
+        files = {key: requirements_here(ctx, path, omit=omit) for key, path in self.requirement_files().items()}
         extra = ["-c", str(files["constraints"])] if files["constraints"].is_file() else []
         ctx.pip(self.id, "-r", str(files["requirements"]), *extra, fail=_download_failed(self.title))
         if files["nodeps"].is_file():
@@ -1826,8 +1870,9 @@ class _RetopoTool(_PinnedModels):
         # Ours (code/whl) and Pixal3D's (code/pixal3d/whl) alike: a rebuilt wheel keeps its version number (e.g.
         # new GPU kernels), and pip skips a wheel whose version is installed, so it must be told to replace it. The
         # sharing step after this links the files back to another venv's when they are the same.
-        if self.wheels:
-            ctx.pip(self.id, "--no-deps", "--force-reinstall", *(str(w) for w in self.wheels),
+        _, wheels = self._wheel_plan()
+        if wheels:
+            ctx.pip(self.id, "--no-deps", "--force-reinstall", *(str(w) for w in wheels),
                     fail=_download_failed(self.title))
 
     def _share_files(self, ctx: Ctx, what: str, until: float) -> None:
@@ -1882,6 +1927,12 @@ class Lato2(_RetopoTool):
     source_files = ("scripts/e2e_inference.py",)
     wheels = (O_VOXEL_WHEEL, FLASH_ATTN_WHEEL)
     wheel_projects = ("o_voxel", "flash_attn")
+    rocm_wheels = ("o_voxel", "flex_gemm")
+    rocm_verify_code = (f"import sys; sys.path.insert(0, {str(paths.LAUNCHERS)!r})\n"
+                        "from lato2_server import install_stubs\n"
+                        "install_stubs()\n"
+                        "from o_voxel.convert import mesh_to_flexible_dual_grid\n"
+                        "import scipy, PIL")
     models_dir = paths.MODELS_LATO2
     manifest = {**models.LATO2_FILES, **models.DINOV2_FILES}
     # o_voxel is only looked for: its package __init__ needs triton, flex_gemm and cumesh, which LATO.2's launcher
@@ -1971,6 +2022,9 @@ class Triflow(_RetopoTool):
     # launcher runs TRELLIS' and Direct3D-S2's attention on torch's SDPA (launchers/attn_shim.py).
     wheels = (TORCHSPARSE_WHEEL, PYFQMR_WHEEL, FLASH_ATTN_WHEEL)
     wheel_projects = ("torchsparse", "pyfqmr_triflow", "flash_attn")
+    rocm_wheels = ("flex_gemm",)
+    rocm_downloads = ("pyfqmr_triflow",)
+    rocm_verify_code = "import pyfqmr_triflow, meshlib.mrmeshpy, meshiki, hydra, safetensors"
     models_dir = paths.MODELS_TRIFLOW
     manifest = models.TRIFLOW_FILES
     verify_code = ("import torch, spconv.pytorch, torchsparse, pyfqmr_triflow, flash_attn, meshlib.mrmeshpy, meshiki, "
