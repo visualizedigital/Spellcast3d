@@ -2,9 +2,11 @@
 import argparse
 import importlib.metadata
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 
 import numpy as np
@@ -14,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 REFERENCE = ROOT / "rocm-tests/refs/bunker.png"
 
 
-def detail(out, kind):
+def detail(out, kind, *, repeat=False, env=None):
     # One visible figure small enough for real SeedVR2 inference, with a known empty border.
     im = Image.new("RGB", (320, 320))
     im.paste(ImageOps.fit(Image.open(REFERENCE).convert("RGB"), (256, 256)), (32, 32))
@@ -24,22 +26,60 @@ def detail(out, kind):
     mask.save(out / "depth.png")
     target = out / f"{kind}.png"
     base = {"kind": kind, "models": str(ROOT / "models/qwen-image/detail")}
-    commands = [{**base, "cmd": "prepare"}, {**base, "cmd": "load"},
-                {"cmd": "enlarge", "picture": str(out / "input.png"), "depth": str(out / "depth.png"),
-                 "out": str(target)}, {"cmd": "quit"}]
+    enlarge = {"cmd": "enlarge", "picture": str(out / "input.png"), "depth": str(out / "depth.png"),
+               "out": str(target)}
+    commands = [{**base, "cmd": "prepare"}, {**base, "cmd": "load"}, enlarge]
+    if repeat:
+        commands.append({**enlarge, "out": str(out / "repeat.png")})
+    commands.append({"cmd": "quit"})
     with (out / f"{kind}.log").open("w") as log:
         proc = subprocess.run([sys.executable, ROOT / "code/spellcast/launchers/detail_worker.py"],
                               input="".join(json.dumps(c) + "\n" for c in commands),
-                              stdout=subprocess.PIPE, stderr=log, text=True, timeout=900)
+                              stdout=subprocess.PIPE, stderr=log, text=True, env=env, timeout=900)
     (out / f"{kind}.jsonl").write_text(proc.stdout)
     replies = [json.loads(line) for line in proc.stdout.splitlines()]
-    assert proc.returncode == 0 and len(replies) == 3 and all(r.get("ok") for r in replies), replies
+    assert proc.returncode == 0 and len(replies) == len(commands)-1 and all(r.get("ok") for r in replies), replies
     assert replies[-1]["size"] == [640, 640], replies
     image = np.asarray(Image.open(target).convert("RGB")).astype(np.float32)
     assert image.shape == (640, 640, 3) and image.std() > 2
     delta = np.abs(image - np.asarray(im.resize((640, 640), Image.Resampling.BICUBIC))).mean()
     assert delta > 0.01, "worker only returned a bicubic resize"
     return {"replies": replies, "mean_abs_change_8bit": float(delta)}
+
+
+def seedvr2_timing(out):
+    """Keep the shared caches intact and compare one first figure and its immediate repeat per worker."""
+    results = {}
+    for trial in ("existing", "cold-default", "cold-fast"):
+        folder = out / trial
+        folder.mkdir()
+        env = dict(os.environ, OMP_NUM_THREADS="4", OPENBLAS_NUM_THREADS="1", HF_HUB_OFFLINE="1")
+        if trial != "existing":
+            for name, subdir in (("MIOPEN_USER_DB_PATH", "find-db"), ("MIOPEN_CUSTOM_CACHE_DIR", "kernels")):
+                cache = folder / subdir
+                cache.mkdir()
+                env[name] = str(cache)
+            env.pop("MIOPEN_FIND_MODE", None)
+        if trial == "cold-fast":
+            env["MIOPEN_FIND_MODE"] = "FAST"
+        print(f"{trial} in {folder}", flush=True)
+        data = detail(folder, "detailed", repeat=True, env=env)
+        reference = np.array(Image.open(out / "existing/detailed.png").convert("RGB"), dtype=np.float32)
+        diffs = {}
+        for name in ("detailed.png", "repeat.png"):
+            image = np.array(Image.open(folder / name).convert("RGB"), dtype=np.float32)
+            error = np.abs(image - reference)
+            diffs[name] = {"mean": float(error.mean()), "p99": float(np.percentile(error, 99))}
+        data["difference_from_existing_8bit"] = diffs
+        data["ck_load_warning"] = "CK grouped conv library not found" in (folder / "detailed.log").read_text()
+        data["enlarge_seconds"] = [reply["seconds"] for reply in data["replies"][2:]]
+        if trial != "existing":
+            data["cache_files"] = {k: [p.name for p in (folder / k).rglob("*") if p.is_file()]
+                                   for k in ("find-db", "kernels")}
+        (folder / "result.json").write_text(json.dumps(data, indent=2) + "\n")
+        results[trial] = data
+        print(trial, data["enlarge_seconds"], diffs, flush=True)
+    return results
 
 
 def render(path, out):
@@ -96,15 +136,25 @@ def render(path, out):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("test", choices=["upscaled", "detailed", "render"])
-    parser.add_argument("out", type=Path)
+    parser.add_argument("test", choices=["upscaled", "detailed", "render", "seedvr2-timing"])
+    parser.add_argument("out", type=Path, nargs="?")
     parser.add_argument("--glb", type=Path)
     args = parser.parse_args()
+    if args.out is None:
+        if args.test != "seedvr2-timing":
+            parser.error("output directory required")
+        args.out = Path(tempfile.mkdtemp(prefix="seedvr2-timing-", dir=ROOT / "projects/gpu-jobs/texturing"))
+    print("Output", args.out, flush=True)
     import torch
     assert torch.version.hip and "gfx1201" in torch.cuda.get_device_properties(0).gcnArchName
     began = time.monotonic()
     args.out.mkdir(parents=True, exist_ok=True)
-    result = render(args.glb, args.out) if args.test == "render" else detail(args.out, args.test)
+    if args.test == "render":
+        result = render(args.glb, args.out)
+    elif args.test == "seedvr2-timing":
+        result = seedvr2_timing(args.out)
+    else:
+        result = detail(args.out, args.test)
     result.update(seconds=round(time.monotonic()-began, 2), gpu=torch.cuda.get_device_name(),
                   packages={p: importlib.metadata.version(p) for p in ("torch", "nvdiffrast", "nvdiffrec_render")})
     (args.out / "result.json").write_text(json.dumps(result, indent=2) + "\n")

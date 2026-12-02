@@ -80,6 +80,29 @@ A second scratch hub repeated retopo, Projection and all three exports. Its bake
 
 **Open bake-suite discrepancy.** The displaced-sphere fixture with UV repacking off fails in both Mikk and per-vertex tangent modes. Both found 4 of 11,150 edge-ring texels exceeding 24 colour levels. Zero of 698,167 interior texels exceeded tolerance, and neither case had a gross normal error. These tests exercise the unmodified CPU baker. The bunker run returned zero job errors and warnings. The cause of the fixture discrepancy is open.
 
+## SeedVR2 first-figure timing
+
+The host's first `enlarge` took **139.92 s** for a 320² input, 640² output. The detail process including startup took 146.45 s. The phase boundaries in `engines.bRuWV5/detailed/detailed.log` localize 122.30 s to the VAE.
+
+| Interval | Seconds | Evidence |
+|---|---:|---|
+| VAE encode, including materialization | 37.43 | Start of Phase 1 to start of Phase 2 |
+| DiT, including materialization | 3.64 | One diffusion step took 2.25 s. 31 of 32 blocks stayed resident. |
+| VAE decode, including allocation | 84.87 | Start of Phase 3 to start of Phase 4 |
+| Weight read-ahead | 1.7 | Overlapped encoding, 3.6 GiB |
+
+The runner used the upstream SDPA default and 512-pixel VAE tiles with 64-pixel overlaps. At 640² this produced four spatial shapes per VAE pass, 512×512, 512×192, 192×512 and 192×192. The installed MIOpen FindDb contains BF16 channels-first VAE convolution records for all four shapes. The worker's `half: false` is a constant on its SeedVR2 wrapper. The actual VAE convolutions used BF16. The runner's torch.compile flags were off.
+
+MIOpen reported a missing system FindDb for gfx1201. Its user solver database recorded expensive benchmarks alongside much faster GEMM choices. A 256-channel 512² 3×3 convolution recorded 1,523 ms for the naive candidate and 5.07 ms for GEMM. The kernel cache was written during the run. This implicates first-use solver benchmarking and compilation. Their exact share awaits a warm measurement. The available RTX 4090 parity logs cover Pixal3D and Hi3D and provide no matching SeedVR2 time. [AMD MIOpen 3.5.1 find modes](https://rocm.docs.amd.com/projects/MIOpen/en/docs-7.2.4/how-to/find-and-immediate.html)
+
+The log also identified a packaging issue. TheRock's runtime has only the versioned CK grouped-convolution library. The venv's development SDK has the unversioned name MIOpen requests. `code/spellcast/launchers/detail_worker.py` now supplies that directory through `MIOPEN_CK_LIB_PATH` when present on ROCm and respects an existing setting. The venv successfully loaded the exact library name in the sandbox. Its contribution to GPU speed is unmeasured.
+
+The timing command runs the identical figure twice per worker with the existing cache, fresh MIOpen caches, and fresh caches in MIOpen's FAST find mode. The latter two use different private directories. Per-trial images, worker logs, cache inventories, pixel differences and reply times go into `projects/gpu-jobs/texturing/seedvr2-timing-*/`. FAST is experimental in this test. The production worker uses the installed default. Estimate 3–12 minutes.
+
+```bash
+flock /home/ryan/spellcast3d-rocm/.gpu.lock systemd-run --user --scope -q -p MemoryMax=20G -p MemorySwapMax=0 /home/ryan/spellcast3d-rocm/code/venvs/pixal3d/bin/python /home/ryan/spellcast3d-rocm/rocm-tests/tools/texturing_gpu.py seedvr2-timing
+```
+
 ## Host verification
 
 The first GPU runs used the following scratch directories under `projects/gpu-jobs/texturing/`.

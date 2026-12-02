@@ -35,6 +35,7 @@ import json
 import os
 import re
 import sys
+import sysconfig
 import threading
 import time
 import traceback
@@ -45,6 +46,11 @@ from typing import Any
 # including when the same worker prepares MoSR first and loads SeedVR2 later.
 _hip_wheel = "+rocm" in importlib.metadata.version("torch")
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "backend:native" if _hip_wheel else "backend:cudaMallocAsync")
+if _hip_wheel:
+    # TheRock ships MIOpen's unversioned plugin name in the venv's development SDK.
+    ck_lib = Path(sysconfig.get_path("purelib")) / "_rocm_sdk_devel" / "lib"
+    if (ck_lib / "libMIOpenCKGroupedConv_gfx1201.so").is_file():
+        os.environ.setdefault("MIOPEN_CK_LIB_PATH", str(ck_lib))
 
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
