@@ -1,6 +1,6 @@
 # Qwen-Image 2.1 on the RX 9070 XT
 
-Reviewed 2026-12-01. Qwen-Image 2.1 Turbo generated a 1024² chest through the CLI and a transparent 1024² bunker through the hub on the RX 9070 XT. The engine took **27.46 s** and **29.44 s**, respectively. The fine crosshatch on the bunker also appears when the stock VAE reconstructs the input on CPU in an independent FP32 implementation.
+Reviewed 2026-12-01. Spellcast's pinned Qwen-Image 2.1 Turbo generated a 1024² chest through the CLI and a transparent 1024² prop reference through the hub on the RX 9070 XT. **The fine bunker crosshatch comes from the stock VAE.** An independent CPU reconstruction reproduces its two-pixel pattern. Decoding the hub's final latent on CPU matches the HIP output to within one 8-bit level across every RGBA channel. These results support keeping Spellcast's model and HIP settings.
 
 ## Host results
 
@@ -8,10 +8,13 @@ The manager ran the batch under the GPU lock with a 20 GiB memory cap. It exited
 
 | 1024² output | Sampling (s) | Engine generation (s) | Peak live HIP allocations (MiB) |
 |---|---:|---:|---:|
-| CLI chest, text only | 15.72 | 27.46 | 4,872.1 |
-| Hub bunker, one example, RGBA | 21.31 | 29.44 | 8,252.7 |
+| RX 9070 XT CLI chest | 15.72 | 27.46 | 4,872.1 |
+| RTX 4060 Ti CLI chest, archived | 14.31–15.48 | 19.67–21.49 | — |
+| RX 9070 XT hub bunker, one example | 21.31 | 29.44 | 8,252.7 |
 
-Decode took 2.82 s for the chest and 2.38 s for the bunker. Hub queue-to-result time was 38.12 s. The chest has readable wood grain, metal bands and a lock. The bunker follows the example's shape, aperture, door and weathering. Fine concrete detail acquires the periodic texture examined below. The source tree and the fork's release assets contain no matching CUDA bunker image for a pixel comparison. The CUDA release validates a chest and publishes two engine archives. [Fork release](https://github.com/IgorAherne/stable-diffusion.cpp/releases/tag/spellcast-perf-25d4127)
+The AMD chest took **5.97–7.79 s longer** in `generate_image` (28–40%) than the two archived 16 GB RTX 4060 Ti runs. Sampling took 0.24–1.41 s longer. The 2.82 s AMD decode falls within the 2.78–2.99 s CUDA range. The runs share model pins, resolution, seed, eight-step schedule, flash attention and offload settings. The CUDA manifest records timings and a chest filename but omits the image and prompt. It has no matching bunker result for an edit-speed or pixel comparison. [CUDA manifest, field `picture`](../../code/release/engine/sd-spellcast-perf-25d4127-bin-linux-cuda12-x64.linux.json) · [Fork release](https://github.com/IgorAherne/stable-diffusion.cpp/releases/tag/spellcast-perf-25d4127)
+
+The hub returned the bunker in **38.12 s** from queue to result, including 2.38 s for VAE decode. The chest has readable wood grain, metal bands and a brass lock. The bunker preserves the example's shape, aperture, door and weathering. Its fine concrete texture shows the crosshatch.
 
 ## What produces the crosshatch
 
@@ -32,9 +35,27 @@ Across twelve opaque 128² windows, the alternating-column Fourier peak was 2.39
 
 Each column shows the same 64² pixels beginning at (330, 600) in the 1024² image. The top row is a 5× nearest-neighbor enlargement. The bottom row shows local luminance detail at a common 3× gain, with zero shown as gray.
 
-**Transparency.** The hub file has native RGBA. At (10, 10) its stored RGBA is (166, 56, 210, 1). Across the image, 60.33% of pixels have alpha ≤4/255. The purple disappears on ordinary alpha compositing. Spellcast asks for transparency in `wrap_prompt()` and saves the model's alpha in `save_picture()`. Its magenta paint for a brushed edit is a separate code path. This job used an example image and no mask. [Qwen model card](https://huggingface.co/Qwen/Qwen-Image-2.1)
+**Transparency.** The hub file has native RGBA. At (10, 10) its stored RGBA is (166, 56, 210, 1). Across the image, 60.33% of pixels have alpha ≤4/255. The purple is RGB under near-zero alpha. The requested cutout uses the model's native alpha channel and requires no chroma key. Spellcast requests transparency in `wrap_prompt()` and writes that alpha in `save_picture()`. Its magenta paint for a brushed edit is a separate code path. This job used an example image and no mask. [Qwen model card](https://huggingface.co/Qwen/Qwen-Image-2.1)
 
 **Published comparisons.** A VAE author's controlled same-latent comparison shows checkerboarding from the original Qwen 2.1 decoder. A separate upstream report describes a 4/8-pixel grid at 2K on CUDA and Vulkan. Upstream changed the flow schedule for that case. Another report shows prompt-sensitive grids on Vulkan. Neither provides this same Turbo bunker run. The fork's GitHub issue tracker is disabled. This port uses the original pinned VAE and Turbo sigmas. [VAE reconstruction examples](https://huggingface.co/madebyollin/texture-fix-vae-for-qwen-image-2.1) · [CUDA/Vulkan report](https://github.com/leejet/stable-diffusion.cpp/issues/2041) · [Schedule fix](https://github.com/leejet/stable-diffusion.cpp/pull/2048) · [Vulkan report](https://github.com/leejet/stable-diffusion.cpp/issues/2193)
+
+### Controlled comparisons on HIP and CPU
+
+The manager ran `run-quality.sh` under the shared lock and 20 GiB cap from 17:38 to 17:39. All four trials completed. The instrumented engine replayed the archived hub edit **pixel for pixel across all four RGBA channels**, then exposed the reference and final float32 latents for comparison. The logs, images, latents and `comparison.json` are in `projects/gpu-jobs/qwen/quality/run.rLLv4lro/`.
+
+| Comparison | Mean absolute RGB error (8-bit levels) | Relative L2 | Max channel error (levels) |
+|---|---:|---:|---:|
+| Archived hub edit vs exact replay | 0 | 0 | 0 |
+| Replay vs edit with ggml fusion disabled | 1.087 | 1.440% | 37 |
+| Replay vs untiled HIP decode of the same final latent | 1.114 | 1.520% | 38 |
+| CPU vs HIP tiled decode of the same CPU-encoded reference latent | 0.00302 | 0.0321% | 1 |
+| CPU vs HIP tiled decode of the same final bunker latent | 0.00563 | 0.0650% | 1 |
+
+Errors use RGB where **both alpha values are at least 250/255**. The no-fusion and untiled trials each had a 99th-percentile channel error of six levels. Both retained the two-pixel pattern. The alternating-column spectral peak was 575× its local background in the replay, 582× with fusion disabled and 519× with untiled decode. The untiled log confirms tiling was disabled and records no memory fallback.
+
+CPU and HIP reference encodes differed by 0.107% relative L2. Disabling fusion reproduced the HIP reference latent exactly and moved the final diffusion latent by 0.651% relative L2.
+
+The final row comes from a separate four-thread CPU-only decode of `baseline.final.f32` using the same 512-pixel tiles. Across 410,450 opaque pixels, the 99th-percentile channel difference was zero. Across the entire image, including transparent pixels and alpha itself, the largest channel difference was one level. The same run directory holds `cpu-decode.png`, `cpu-decode.log` and `cpu-generated-comparison.json`.
 
 ### Independent CPU reproduction
 
@@ -49,31 +70,12 @@ q=projects/gpu-jobs/qwen/quality
     --out "$q/independent" --fork-crop "$q/cpu-check/facade.png"
 ```
 
-### Remaining same-latent check
+## CLI and hub validation recipe
 
-The CPU crop identifies a model-side source for the observed texture. The remaining question is whether the HIP implementation adds a measurable defect on top of it. The prepared batch uses a scratch copy of the exact engine with one instrumented translation unit. The production engine and model files retain their hashes. The probe saves the reference and final float32 latent tensors. A CPU crop replay from disk reproduced every output channel byte.
-
-```sh
-/usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /usr/bin/systemd-run --user --scope -q -p MemoryMax=20G -p MemorySwapMax=0 /home/ryan/spellcast3d-rocm/projects/gpu-jobs/qwen/quality/run-quality.sh
-```
-
-Allow about 2–4 minutes after acquiring the lock. Each trial opens a fresh process. Results go into a new `projects/gpu-jobs/qwen/quality/run.XXXXXXXX/`.
-
-| Trial | Held fixed | What it measures |
-|---|---|---|
-| Exact edit replay | Hub settings, image, prompt, actual noise seed, weight placement and tiling | Compare RGBA pixels with the archived hub output and capture both latents |
-| Replay final latent with tiling disabled | Every input float to the decoder | Isolate VAE tiling. Check the log for an automatic out-of-memory retry before interpreting the output |
-| HIP decode of CPU reference latent | Every input float and identical tile settings for the two decoders | Compare the CPU and HIP VAE pixels directly. Compare the separate saved reference latents to isolate the encoder |
-| Same edit with ggml graph fusion disabled | All other baseline settings, including flash attention | Detect additional error specific to fused kernels |
-
-`comparison.json` records opaque foreground RGB error, spectral measurements, latent relative L2 error and maximum absolute error. Once the baseline final latent exists, the same CPU-only replay can decode it outside the GPU lock for a direct check of the generated picture.
-
-## Reproduce the GPU checks
-
-Run this on the WSL host. Allow 5–15 minutes after the shared GPU lock becomes available. This is an estimate. A slow first run can take longer.
+The manager ran the original smoke and hub batch under the shared GPU lock and memory cap on the WSL host.
 
 ```sh
-/usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/projects/gpu-jobs/qwen/run-gpu.sh
+/usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /usr/bin/systemd-run --user --scope -q -p MemoryMax=20G -p MemorySwapMax=0 /home/ryan/spellcast3d-rocm/projects/gpu-jobs/qwen/run-gpu.sh
 ```
 
 The script prints its unique output directory, `projects/gpu-jobs/qwen/run.XXXXXXXX/`. It uses the normal installer with `--only qwen --if-needed --yes` and checks the install state and the named device from `sd-cli --list-devices`. It runs the following two images sequentially.
@@ -100,8 +102,6 @@ The hub check enqueues the real job, polls for completion, checks its chosen can
 | Broader CPU suite | 165 passed, 72 skipped, 2 failed including Linux, Qwen installer and hub tests. Both the Qwen installer and hub suites have a pre-existing Windows-only skip |
 
 The deselected masked-edit test also failed in the broader run and against the unmodified launcher from `HEAD` under the pinned Pillow 12.3.0. Its sampled RGB was (246, 216, 43) against (250, 220, 40) in the port. The other failure was the unrelated Linux parent-death test, which passed on an isolated retry. Logs are under `projects/gpu-jobs/qwen/`, including `focused-tests.log`, `final-tests.log`, `test-baseline.log`, `test-lifeline.log`, `build-final.log`, `reinstall.log`, `abi.log` and `offloading.log`.
-
-The archived 16 GB RTX 4060 Ti smoke used the same model pins, resolution, seed, eight-step schedule, flash attention and offload settings. Its two runs took **19.67–21.49 s** in `generate_image`, including 14.31–15.48 s sampling and 2.78–2.99 s decoding. The manifest names a chest PNG but does not include it or the prompt text. Source: `code/release/engine/sd-spellcast-perf-25d4127-bin-linux-cuda12-x64.linux.json`, field `picture`.
 
 ## Installed model files
 
@@ -135,4 +135,4 @@ SeedVR2's runner is a separate download. Its 5,991,140 bytes matched the install
 
 To rebuild on this checkout, run `bash code/release/engine/build_engine_linux_rocm.sh` from the repository root. The default cache is `code/venvs/downloads/qwen-hip-<patch digest>/`. This checkout reuses its original cross-build in `code/venvs/downloads/qwen-hip-build/` via that cache path. The GPU batch, allocation meter and output files live under the ignored `projects/gpu-jobs/qwen/`.
 
-The source-build checkpoint is `085d6bc`. The manager committed the Qwen installer and GPU support hunks in `4916599`. The independent CPU reproduction lives in `code/release/engine/diagnose_qwen_texture.py`; its comparison figure is `rocm-tests/reports/qwen-image-vae-crops.png`.
+The source-build checkpoint is `085d6bc`. The manager committed the Qwen installer and GPU support hunks in `4916599`. Commit `4a46685` added the independent CPU reproduction in `code/release/engine/diagnose_qwen_texture.py` and its comparison figure in `rocm-tests/reports/qwen-image-vae-crops.png`.
