@@ -1,7 +1,8 @@
 # Spellcast3D on ROCm (AMD) — handoff doc
 
 Port of Spellcast3D to run on an **AMD RX 9070 XT (gfx1201) under WSL2**, for making assets for
-a game project. Spellcast3D is AGPL; the port is public on branch `rocm` of three forks:
+a game project. Spellcast3D is AGPL; the port is public on branch `rocm` of three forks (Forge, LATO.2, TriFlow and Instant Meshes have local `rocm`
+branches too; they need forks before they can be pushed):
 
 | Repo | Fork | Based on |
 |---|---|---|
@@ -12,7 +13,7 @@ a game project. Spellcast3D is AGPL; the port is public on branch `rocm` of thre
 `.gitmodules` points `code/pixal3d` and `code/hi3d` at those forks' `rocm` branches. The test pictures in
 `rocm-tests/` are credited in `rocm-tests/ATTRIBUTION.md`.
 
-Reviewed: 2026-12-01 (evening)
+Reviewed: 2026-12-01 (night)
 
 ## Platform recipe (proven)
 
@@ -75,10 +76,29 @@ capability thinks it is an RTX 50xx. Every such check needs a ROCm branch (`torc
 
 ### Phase 3 — images and texturing
 
-- [ ] Qwen-Image engine: build the stable-diffusion.cpp fork with ggml's HIP backend (`-DSD_HIPBLAS=ON`);
-      the fork's SageAttention kernels in `ggml-cuda` may need disabling
-- [ ] Forge on ROCm torch
-- [ ] Omnitexture / baking (nvdiffrast; both rasterizers work under WSL, verified 2026-11-30)
+Done 2026-12-01 by Codex workers D and E (reports `rocm-tests/reports/qwen-image.md`, `texturing.md`).
+
+- [x] **Qwen-Image** (Spellcast's pinned Qwen-Image 2.1 Turbo, 16.3 GB): the sd-spellcast fork built with ggml HIP
+      for gfx1201 (`code/release/engine/build_engine_linux_rocm.sh`, `ggml-gfx1201.patch`); installer picks it on AMD.
+      1024² chest: sampling **15.7 s** (RTX 4060 Ti archive 14.3-15.5 s), engine 27.5 s vs 19.7-21.5 s (load is
+      slower), peak 4.9 GB; hub edit job 21.3 s sampling. HIP decode = CPU reference within 1 level. The faint
+      two-pixel texture on concrete is the stock VAE (reproduced in Diffusers fp32), not the port
+      (`rocm-tests/reports/qwen-image-vae-crops.png`, `rocm-tests/qwen-crosshatch-example.png`)
+- [x] **Forge** on ROCm torch in its own venv (`code/forge` branch `rocm`: PyTorch attention, native allocator):
+      txt2img/img2img through the hub. Spellcast pins no Forge checkpoint; SDXL-Turbo (6.9 GB) used for the test
+- [x] **Omni-Texture** end to end through the hub on the bunker: Qwen + Marigold paint 8 views (87% coverage), SeedVR2
+      detail, Instant Meshes retopo, Projection bake, GLB/FBX/OBJ export; 0 errors. Wall stripes / olive slit plate
+      come from Qwen's raw painting (upstream CPU code reproduces the projected sheets byte for byte)
+- [x] Fixed a Spellcast bug: Omni-Texture used an imported GLB as its reference picture (`projects.py`,
+      `adapters/omnitexture.py`, `test_omnitexture_import.py`)
+- [x] **SeedVR2** first use: MIOpen had no tuned db for gfx1201 (cold 640² figure 145 s); detail worker now defaults
+      to `MIOPEN_FIND_MODE=FAST`: cold 13.9 s, warm ~2 s, 99.7% of values identical. MoSR 3.3 s
+- [x] HIP nvdiffrast / nvdiffrec_render bake: 4096² atlas, 300k tris in 4.8 s (Projection itself uses the upstream
+      CPU baker, as on CUDA)
+- [ ] Whole-hub Omni-Texture wall time with the FAST fix (the 549 s run predates it); an empty-venv Forge install;
+      two upstream CPU bake-suite edge-texel tolerance failures
+- [ ] `code/tests/test_qwen_bench.py`: 12 tests fail (engine path) - being fixed (worker D)
+- [ ] Optional larger image models (full Qwen, FLUX.3) untested
 
 ### Phase 3b — spconv swapped for flex_gemm (decided 2026-11-30)
 
@@ -95,15 +115,26 @@ each behind a backend switch. Validate each swapped layer against a dense `conv3
       AMD). Warm rerun **227 s**, decodes 1.3 / 4.4 / 10.4 s, 0 autotunes (`flex_gemm`'s `autotune_cache.json` and
       `~/.triton/cache` persist). The neighbour map is not the cost (2-7 ms/call: `rocm-tests/tools/hi3d_conv_bench.py`)
 - [x] Pay the tuning at install time on AMD (Spellcast's calibration step), so an artist's first prop is not 18 min
-- [ ] **LATO.2**: a `flex_gemm` backend beside `lato2/modules/sparse/conv/conv_spconv.py` (model it on Pixal3D's
-      `conv_flex_gemm.py`)
-- [ ] **TriFlow**: the same in `third_party/TRELLIS` and `third_party/Direct3D-S2`; its ADPNCL licence needs a dated
-      `CHANGES.md` entry for every change, made in its own repository
+- [x] **LATO.2** (`code/lato2` branch `rocm`): `modules/sparse/conv/conv_flex_gemm.py`; all 18 conv layers match a
+      dense reference in 3 precisions
+- [x] **TriFlow** (`code/triflow` branch `rocm`): `triflow/models/rocm_sparse.py`, dated `CHANGES.md` entry; all 38
+      layers match; recursive byte audit shows only the documented changes
 
 ### Phase 4 — retopology (hardest)
 
-- [ ] Instant Meshes (CPU) — likely works as is
-- [ ] LATO.2 / TriFlow need `spconv` / `torchsparse`: no ROCm ports exist
+Done 2026-12-01 by Codex worker F (`rocm-tests/reports/retopo.md`, renders in `rocm-tests/reports/retopo/`).
+Models 6.1 GB, hashes match. Bunker through the hub:
+
+| Tool | Output | Time |
+|---|---|---|
+| Instant Meshes | 838 quads + 279 tris, clean | 2 s |
+| LATO.2 | 3,130 tris; door lost at seed 42 | 25 s |
+| TriFlow | 6,118 tris (over its 2,000 target), keeps door/hinges | 31 s (first request 243 s: compile) |
+
+- [x] LATO.2's lost door is **the model, not the port**: an exact fp64 conv oracle loses it too; seed 0 keeps it;
+      Spellcast's `auto` precision picks bf16 on RTX 30/4090 too (`lato2_server.py` L245-262), so parity holds.
+      Barn 38-41% uncovered either way (Spellcast warns above 5%; upstream documents holes)
+- [ ] TriFlow's first-request compile (243 s): pay it at install/calibration time like Hi3D
 
 ## Parity with NVIDIA (2026-12-01)
 
