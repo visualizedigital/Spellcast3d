@@ -1,6 +1,6 @@
 # Texturing on the RX 9070 XT
 
-Reviewed 2026-12-01. **The RX 9070 XT completed the full bunker texturing flow through the hub**, from the reference PNG and Pixal3D GLB to GLB, FBX and OBJ exports. The visible wall stripes and the green plate inside the firing slit first appear in Qwen’s painted view. The ROCm detail worker now uses MIOpen FAST on new convolution shapes.
+Reviewed 2026-12-01. **The RX 9070 XT completed the full bunker texturing flow through the hub**, from the reference PNG and Pixal3D GLB to GLB, FBX and OBJ exports. With the production MIOpen FAST setting, SeedVR2 enlarged the eight saved views in 59.28 s with empty caches and 53.64 s with reused caches. Both runs produced identical PNGs. The visible wall stripes and the green plate inside the firing slit first appear in Qwen’s painted view.
 
 ## Bunker through the hub
 
@@ -59,7 +59,8 @@ The production paths are `adapters/forge.py`, `adapters/omnitexture.py`, `adapte
 
 | Source | Change |
 |---|---|
-| `code/spellcast/gpu.py`, `forge_supported()` | Admits Linux gfx1201 in both the installer and Forge adapter. This shared file is the one necessary runtime edit outside the named components. |
+| `code/spellcast/gpu.py`, `forge_supported()` | Admits Linux gfx1201 in both the installer and Forge adapter. |
+| `code/spellcast/projects.py:1052`, `code/spellcast/adapters/omnitexture.py:633`, `code/tests/test_omnitexture_import.py` | Uses the chosen reference pictures when painting an imported mesh. Covers modern and legacy import records and leftover generated views. |
 | `code/spellcast/install/components.py`, `Forge` | Uses TheRock alongside PyPI, constrains nested pip installs to the ROCm torch ABI and verifies the loaded torch is HIP. On AMD, supplies ONNX 1.19.1 and ReportLab 4.5.1 for the legacy preprocessor requirements. |
 | Forge `modules/launch_utils.py:349` | Skips the CUDA wheel installers for xformers, Sage, flash-attn, Nunchaku and ONNX Runtime GPU, and skips NVML on ROCm. |
 | Forge `backend/memory_management.py:210` | Uses torch SDPA on AMD with its math fallback, bypasses CUDA attention imports and NVML, and checks BF16 through the ROCm frontend. The upstream sliced VAE attention path remains available. |
@@ -143,13 +144,23 @@ MIOpen reported a missing system FindDb for gfx1201. Its user solver database re
 
 The dedicated ROCm detail worker now defaults to `MIOPEN_FIND_MODE=FAST` before importing torch. MIOpen reuses entries it already has and selects a solver in immediate mode for missing shapes. The real bunker had four different **output** figure sizes, which explains why prewarming just a square 640² image left it exposed to further searches. FAST handles those shape changes without a distributed per-device database. A first process can still pay for weight loading and compilation of the selected kernels. Explicit user overrides are honoured. [AMD MIOpen find modes](https://rocm.docs.amd.com/projects/MIOpen/en/docs-7.2.4/how-to/find-and-immediate.html)
 
-The original A/B, including PNGs and cache contents, is in `projects/gpu-jobs/texturing/seedvr2-timing-5sgnuu7s/`. The production sheet replay command below uses the saved hub inputs and the same 0.25 detail boldness for all eight figures. It launches independent cold and warm workers with the same private kernel cache and then checks MoSR, which shares this process setting. The comparison uses foreground-only RGB errors against the original saved outputs. The acceptance bounds are mean ≤1 and p99 ≤5 on the 8-bit scale. All 17 focused CPU detail/import tests passed. The replay’s file and mask handling also passed a CPU control against both original sheets.
+## Full-size detail replay
+
+The manager ran the production worker on the two saved bunker sheets at the hub’s original 0.25 detail boldness. Both processes logged all eight figures. The first started with empty MIOpen user and kernel caches. The second started a new worker with those caches populated. The full batch, including the MoSR check and output comparisons, took **134.34 s** under a 20 GiB memory cap and exited 0.
+
+| Output | Cold / warm enlargement (s) | Foreground pixels | RGB error, mean / p99 / max (8-bit levels) |
+|---|---:|---:|---:|
+| SeedVR2 sheet 1, six side views, 4096² | 43.64 / 38.38 | 8,732,168 | 0.108 / 1 / 14 |
+| SeedVR2 sheet 2, top and bottom, 3328² | 15.64 / 15.26 | 4,537,448 | 0.262 / 1 / 9 |
+| MoSR, 640², one pass after SeedVR2 | 3.29 | 262,144 | 0.070 / 1 / 3 |
+
+**Cold start added 5.64 s across both sheets** (59.28 s cold, 53.64 s warm). The cold and warm PNGs matched by SHA-256 for each sheet. Against the earlier outputs from the original solver mode, at least 99% of foreground channel values were within one level for each of the three comparisons. All passed the prespecified bounds of mean ≤1 and p99 ≤5. These timings measure the worker’s `enlarge` calls. The 235.9 s recorded by the earlier hub run also included loading the worker and recomposing the high-poly texture. End-to-end hub wall time after the FAST change was not measured.
+
+The production results and images are in `projects/gpu-jobs/texturing/detail-sheets-af83cwn_/`. The 640² solver comparison is in `projects/gpu-jobs/texturing/seedvr2-timing-5sgnuu7s/`. All 17 focused CPU detail/import tests passed. The following command produced the host measurements.
 
 ```bash
 flock /home/ryan/spellcast3d-rocm/.gpu.lock systemd-run --user --scope -q -p MemoryMax=20G -p MemorySwapMax=0 /home/ryan/spellcast3d-rocm/code/venvs/pixal3d/bin/python /home/ryan/spellcast3d-rocm/rocm-tests/tools/texturing_gpu.py detail-sheets --hub-run /home/ryan/spellcast3d-rocm/projects/gpu-jobs/texturing/texture.T8kuCL --mosr-baseline /home/ryan/spellcast3d-rocm/projects/gpu-jobs/texturing/engines.bRuWV5/upscaled
 ```
-
-Pending host measurement of the cold and warm full-size sheets under the new production default.
 
 ## Host verification
 
@@ -173,12 +184,8 @@ flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/rocm-tes
 flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/rocm-tests/tools/texturing_job.sh texture
 ```
 
-| Run | What must pass | Estimated time |
-|---|---|---|
-| `engines` | Both HIP wheels on the real bunker in an 8 GiB analysis scope, a checked UV rebake and four renders, plus independent real 2× MoSR and SeedVR2 worker outputs. | 2–8 min |
-| `forge` | The Forge venv computes SDPA on gfx1201 and passes the production installer. The hub renders distinct 512² txt2img and img2img pictures from the same scratch checkpoint. Its Forge log must select PyTorch cross-attention. | 2–10 min |
-| `texture` | The hub paints the bunker through Qwen Turbo and albedo, applies SeedVR2, bakes the result and exports all formats. Checks the active source mesh and saves separate Omni-Texture and exported renders. | 10–45 min |
+## Parity and integration
 
-The Qwen worker's HIP library is present at `code/venvs/qwen/sdcpp/hip/libstable-diffusion.so`. The successful host repeat is recorded above in `texture.T8kuCL/`.
+All requested stages ran on the AMD workstation with Spellcast’s selected models and upstream CPU bake. The saved inputs confirm downstream colour parity. Direct NVIDIA speed and generated-pixel comparisons for the same Forge, Qwen Omni-Texture and detail jobs remain unavailable. The Forge host check covered an artist-supplied SDXL-Turbo checkpoint in a prepared venv. The two displaced-sphere bake-fixture failures above remain open.
 
 The manager should include the Forge hunks in `code/spellcast/gpu.py`, `code/spellcast/install/components.py` and `code/tests/test_rocm_install.py` during integration. All three have simultaneous edits for other stages. The manager also owns the superproject pointer to `code/forge`.
