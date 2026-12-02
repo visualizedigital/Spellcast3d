@@ -65,6 +65,8 @@ def test_rocm_calibration_does_not_schedule_cuda_steps(amd, monkeypatch, tmp_pat
     monkeypatch.setattr(components, "pixal3d_calibration_file", lambda: record)
     assert components.pixal3d_calibration_work()
     assert components.pixal3d_calibration_command(only="spconv") is None
+    command = components.pixal3d_calibration_command(check=False)
+    assert command[command.index("--version") + 1] == "4" and components.PIXAL3D_CALIBRATION == 3
     old = {"version": components.PIXAL3D_CALIBRATION, "arch": AMD.arch, "card": AMD.name, "complete": True,
            "torch": components.ROCM.torch[0].split("==")[1], "rocm_flex_gemm": {"ok": True}}
     record.write_text(json.dumps(old))
@@ -189,17 +191,17 @@ def test_hip_calibration_dispatch_warms_both_decoders_without_weights(monkeypatc
 
     monkeypatch.setitem(sys.modules, "pixal3d", SimpleNamespace(calibration=calibration))
     monkeypatch.setitem(entry.__globals__, "_rocm_conv", measure)
-    monkeypatch.setitem(entry.__globals__, "_rocm_cached_step", lambda step: {**step(), "cache_files": {"a/b.hsaco": 1}})
+    monkeypatch.setitem(entry.__globals__, "_rocm_cached_step", lambda step: {**step(), "cache_files": {"a/_row_product.hsaco": 1}})
     monkeypatch.setitem(entry.__globals__, "_rocm_triton", lambda _: {"ok": not failed_sampler})
     assert entry(["--only", "spconv"]) == 0 and not measured
-    assert entry(["--version", "3", "--only", "triton"]) == int(failed_sampler) and not measured
-    assert entry(["--version", "3", "--only", "convolutions"]) == 0
+    assert entry(["--version", "4", "--only", "triton"]) == int(failed_sampler) and not measured
+    assert entry(["--version", "4", "--only", "convolutions"]) == 0
     grid, fp32_shapes = measured[0]
     assert (1024, 4096) in grid and (1056, 1056) in grid
     assert len(grid) == 23 and len(fp32_shapes) == 10 and (128, 40) in fp32_shapes
     assert records[-1]["complete"] == (not failed_sampler) and records[-1]["arch"] == AMD.arch
     assert "flex_gemm" in records[-1] and records[-1]["triton"] == records[0]["triton"]
-    assert entry(["--version", "3"]) == int(failed_sampler)
+    assert entry(["--version", "4"]) == int(failed_sampler)
 
 
 @pytest.mark.parametrize(("hip", "borrowed_split"), [("7.13", 1), (None, 4)])

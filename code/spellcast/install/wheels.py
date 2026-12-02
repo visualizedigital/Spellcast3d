@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from .. import paths
-from . import models
+from . import models, rocm_manifests
 from .sdcpp import Release
 
 Log = Callable[[str], None]
@@ -47,15 +47,30 @@ PIXAL3D_LINUX = ("cumesh", "flex_gemm", "nvdiffrast", "nvdiffrec_render", "o_vox
 
 ROCM_DIR = paths.CODE / "whl-rocm"
 ROCM_PINS_FILE = Path(__file__).with_name("rocm-wheels.json")
-ROCM_MANIFEST = json.loads(ROCM_PINS_FILE.read_text(encoding="utf-8"))
-ROCM_WHEELS = ROCM_MANIFEST["wheels"]
+
+
+def rocm_manifest():
+    return rocm_manifests.load(ROCM_PINS_FILE, wheels=True)
+
+
+def rocm_wheels():
+    return rocm_manifest()["wheels"]
+
+
+def __getattr__(name):
+    # The wheel transfer/attestation tools also read these pins by their original names.
+    if name == "ROCM_WHEELS":
+        return rocm_wheels()
+    if name == "ROCM_MANIFEST":
+        return rocm_manifest()
+    raise AttributeError(name)
 
 
 def rocm_files(projects: Iterable[str] | None = None) -> tuple[Path, ...]:
     """Prefer a byte-identical local build. A mismatched local build is left for its developer."""
     result = []
-    for project in ROCM_WHEELS if projects is None else projects:
-        pin = ROCM_WHEELS[project]
+    for project in rocm_wheels() if projects is None else projects:
+        pin = rocm_wheels()[project]
         local = ROCM_DIR / pin["file"]
         if local.is_file() and local.stat().st_size == pin["bytes"] and models.sha256_file(local) == pin["sha256"]:
             result.append(local)
@@ -70,7 +85,7 @@ def fetch_rocm(projects: Iterable[str], log: Log, *, dry_run=False) -> tuple[Pat
     for project, path in zip(projects, files):
         if path.parent == ROCM_DIR:
             continue
-        pin = ROCM_WHEELS[project]
+        pin = rocm_wheels()[project]
         if dry_run:
             log(f"  [dry-run] use {path.name} from the cache or download {pin['url']}")
         else:

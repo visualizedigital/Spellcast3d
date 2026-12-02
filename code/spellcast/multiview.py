@@ -35,6 +35,7 @@ from typing import IO, Any, Callable
 
 from . import gpu, paths
 from .install import components, models, pixal_models
+from .install.runner import InstallError
 from .installer_bg import INSTALL_LOCK, BackgroundInstall, lock_held
 from .procman import ToolError, hub_has_console, kill_tree, spawn_flags, spawn_in_job
 
@@ -68,7 +69,7 @@ def hf_cache(models_root: Path = paths.MODELS) -> Path:
 def revision(models_root: Path = paths.MODELS) -> str:
     """The commit whose multi-view files Pixal3D loads: its cache's refs/main, else the pinned one."""
     if components.torch_build() is components.ROCM:
-        return pixal_models.PINS["hf"][REPO]
+        return pixal_models.pins()["hf"][REPO]
     try:
         commit = (models.hf_repo_folder(hf_cache(models_root), REPO) / "refs" / "main").read_text(
             encoding="utf-8").strip()
@@ -77,12 +78,16 @@ def revision(models_root: Path = paths.MODELS) -> str:
     return commit if _COMMIT.match(commit) else PINNED_REVISION
 
 
-def available(models_root: Path = paths.MODELS) -> bool:
-    """Every multi-view file is in the snapshot Pixal3D loads (refs/main), and none is empty."""
+def _availability(models_root, *, wait):
     if components.torch_build() is components.ROCM:
-        return pixal_models.verified(hf_cache(models_root).parent, mv=True)
+        return pixal_models.verification_status(hf_cache(models_root).parent, mv=True, wait=wait)
     snapshot = models.hf_snapshot(hf_cache(models_root), REPO)
     return snapshot is not None and all(_size(snapshot / rel) for rel in FILES)
+
+
+def available(models_root: Path = paths.MODELS) -> bool:
+    """Every multi-view file is in the snapshot Pixal3D loads (refs/main), and none is empty."""
+    return bool(_availability(models_root, wait=True))
 
 
 def downloaded_bytes(models_root: Path = paths.MODELS) -> int:
@@ -166,9 +171,15 @@ class BackgroundDownload:
     def start(self) -> None:
         """Begin the download in the background. Nothing happens while it runs, or once the models are there.
         ToolError (409) when the drive has too little free space for what is left of it."""
-        if self.downloading() or available(self.models_root):
+        if self.downloading():
             return
-        left = TOTAL_BYTES - downloaded_bytes(self.models_root)
+        try:
+            ready = _availability(self.models_root, wait=False)
+            if ready:
+                return
+            left = TOTAL_BYTES - downloaded_bytes(self.models_root)
+        except InstallError as error:
+            raise ToolError(str(error)) from error
         drive = _existing(hf_cache(self.models_root))
         free = _free_space(drive)
         if free < left + DISK_MARGIN:
@@ -176,7 +187,7 @@ class BackgroundDownload:
                             f"models: they need {(left + DISK_MARGIN) / 1e9:.1f} GB, and {free / 1e9:.1f} GB "
                             f"are free. Free some space, then try again.")
         self.error, self.proc = None, None
-        self._task = asyncio.create_task(self._run(), name="multiview-download")
+        self._task = asyncio.create_task(self._run(verifying=ready is None), name="multiview-download")
 
     async def close(self) -> None:
         """Stop the download with the hub (the Job Object would kill it anyway); starting it again continues it.
@@ -192,7 +203,9 @@ class BackgroundDownload:
                 await asyncio.to_thread(kill_tree, proc.pid)
                 await asyncio.to_thread(proc.wait, 10)
 
-    async def _run(self) -> None:
+    async def _run(self, *, verifying: bool) -> None:
+        if verifying and await asyncio.to_thread(available, self.models_root):
+            return
         while self._installer_busy():
             await asyncio.sleep(self.wait_poll)
         if not self.python.is_file():
@@ -204,7 +217,7 @@ class BackgroundDownload:
             return
         while proc.poll() is None:
             await asyncio.sleep(EXIT_POLL)
-        self.error = self._exit_error(proc.returncode)
+        self.error = await asyncio.to_thread(self._exit_error, proc.returncode)
         log.log(logging.INFO if self.error is None else logging.WARNING,
                 "The download of the multi-view models finished (exit code %s).", proc.returncode)
         if self.error is None:
@@ -308,8 +321,13 @@ class BackgroundDownload:
 
     def snapshot(self) -> dict[str, Any]:
         """/api/status "multiview": {"available", "downloading", "done_bytes", "total_bytes", "error"}."""
-        ready = available(self.models_root)
+        try:
+            ready = bool(_availability(self.models_root, wait=False))
+            done = TOTAL_BYTES if ready else downloaded_bytes(self.models_root)
+        except InstallError as error:
+            return {"available": False, "downloading": False, "done_bytes": 0,
+                    "total_bytes": TOTAL_BYTES, "error": str(error)}
         downloading = not ready and self.downloading()      # its last moments, once the files are all there
         return {"available": ready, "downloading": downloading,
-                "done_bytes": TOTAL_BYTES if ready else downloaded_bytes(self.models_root),
+                "done_bytes": done,
                 "total_bytes": TOTAL_BYTES, "error": None if downloading or ready else self.error}

@@ -137,7 +137,10 @@ class Pixal3DAdapter(ToolAdapter):
     def install_status(self) -> dict[str, Any]:
         entry = super().install_status()
         if entry.get("status") == state.INSTALLED and components.torch_build() is components.ROCM:
-            if not pixal_models.verified(components.PIXAL3D_MODELS):
+            ready = pixal_models.verification_status(components.PIXAL3D_MODELS)
+            if ready is None:
+                return {"status": state.VERIFYING, "reason": "Pixal3D is verifying its model files."}
+            if not ready:
                 return {"status": state.NOT_INSTALLED,
                         "reason": "Pixal3D's model files failed verification. Restart Spellcast3D to repair them."}
         return entry
@@ -220,7 +223,7 @@ class Pixal3DAdapter(ToolAdapter):
         """Whether props with several views can be made from them: the multi-view models are on disk, and
         the running Pixal3D sees them too (its health says so). Else each is made from its front view."""
         from .. import multiview   # not at the top: multiview imports procman, which imports the adapters
-        if not multiview.available():
+        if not await asyncio.to_thread(multiview.available):
             return False
         try:
             r = await ctx.client.get(f"{ctx.base_url}/spellcast/health", timeout=5.0)

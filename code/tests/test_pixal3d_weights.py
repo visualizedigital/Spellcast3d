@@ -902,3 +902,90 @@ def test_the_calibration_runs_its_triton_step_again_where_the_record_lacks_the_i
     monkeypatch.setattr(int8mm, "capability", lambda device=None: (True, False, "sm_75"))  # no Triton int8 GEMM
     assert stands({"triton": {"int8": True}}, "cuda")
     assert stands({"triton": {"int8": True, "int8_tiles": {**timed, "triton": "0.0"}}}, "cuda")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="ROCm provisioning")
+def test_full_rocm_repair_regenerates_damaged_dtype_and_int8_payloads(tmp_path, monkeypatch):
+    from spellcast.install import models, pixal_models
+
+    root = tmp_path / "models"
+    revision = "a" * 40
+    folder = models.hf_repo_folder(root / "hub", pixal_models.PIXAL) / "snapshots" / revision
+    ckpt = write_checkpoint(folder / "ckpts/hr", "Int8Flow")
+    pipeline(folder, "pipeline.json", {"shape_slat_flow_model_1024": "ckpts/hr"})
+    config = ckpt.with_suffix(".json")
+    # The real copy builder runs in a child process. Give its loader the fixture's importable class.
+    config.write_text(config.read_text().replace('"Int8Flow"', '"test_pixal3d_weights:Int8Flow"'))
+    pythonpath = [str(paths.CODE / "tests"), str(paths.CODE), str(paths.PIXAL3D_DIR), *sys.path]
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(pythonpath))
+    monkeypatch.setattr(paths, "venv_python", lambda _: Path(sys.executable))
+    naf = root / pixal_models.NAF
+    naf.mkdir(parents=True)
+    (naf / "hubconf.py").write_text("pass")
+    weights = root / pixal_models.NAF_WEIGHTS
+    weights.parent.mkdir()
+    weights.write_bytes(b"naf")
+    files = {str(p.relative_to(root)): [p.stat().st_size, models.sha256_file(p)]
+             for p in [*folder.rglob("*"), weights] if p.is_file()}
+    monkeypatch.setattr(pixal_models, "pins", lambda: {
+        "hf": {pixal_models.PIXAL: revision}, "files": files, "archives": {},
+        "naf": {"tree_sha256": models.tree_digest(naf)}, "multi_view": {"optional.bin": [1, "0" * 64]}})
+    pixal_models.full_repair(root)
+    source = ckpt.with_suffix(".safetensors")
+    copies = [W.copy_of(source), W.int8_copy_of(source)]
+    for copy in copies:
+        before = copy.stat()
+        with copy.open("r+b") as stream:
+            stream.seek(-1, 2)
+            damaged = bytes([stream.read(1)[0] ^ 255])
+            stream.seek(-1, 2)
+            stream.write(damaged)
+        os.utime(copy, ns=(before.st_atime_ns, before.st_mtime_ns))
+        assert stfile.read_header(copy)  # valid header and source stamp despite the altered tensor
+    pixal_models.full_repair(root)
+    # A second independent control uses the fixture's own reference model.
+    int8_state = tensors_of(copies[1])
+    for name, tensor in int8_reference(ckpt).items():
+        assert raw(int8_state[name]) == raw(tensor)
+    expected = tensors_of(source)
+    tensors_of_dtype = tensors_of(copies[0])
+    for name, tensor in Int8Flow().state_dict().items():
+        assert raw(tensors_of_dtype[name]) == raw(expected[name].to(tensor.dtype))
+
+    # Damage the large source in place while preserving the cheap signature.
+    original = source.read_bytes()
+    assert len(original) > 65536
+    stamp = source.stat()
+    with source.open("r+b") as stream:
+        stream.seek(-1, 2)
+        stream.write(bytes([original[-1] ^ 255]))
+    os.utime(source, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert pixal_models.verified(root)
+    import huggingface_hub
+
+    def download(repo, name, *, revision, local_dir, force_download):
+        assert force_download and name == "ckpts/hr.safetensors"
+        target = Path(local_dir) / name
+        target.parent.mkdir()
+        target.write_bytes(original)
+        return str(target)
+
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", download)
+    pixal_models.full_repair(root)
+    assert source.read_bytes() == original and pixal_models.verified(root)
+
+
+def test_hi3d_linear_switch_leaves_the_pixal_flow_policy_enabled(monkeypatch):
+    from pixal3d.modules import int8
+    from pixal3d.staged import hi3d
+
+    monkeypatch.setenv("PIXAL3D_INT8", "on")
+    for off in ("off", "  NO ", "False", "0"):
+        monkeypatch.setenv("PIXAL3D_HI3D_INT8", off)
+        assert int8.policy() is not None and not int8.hi3d_enabled()
+        sentinel = object()
+        assert hi3d.int8_convert(sentinel) is sentinel
+    monkeypatch.setenv("PIXAL3D_HI3D_INT8", "on")
+    assert int8.hi3d_enabled()
+    monkeypatch.setenv("PIXAL3D_INT8", "off")
+    assert not int8.hi3d_enabled()

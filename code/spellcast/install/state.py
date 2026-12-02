@@ -18,6 +18,7 @@ from .. import paths
 INSTALLED = "installed"
 UNSUPPORTED = "unsupported"
 FAILED = "failed"
+VERIFYING = "verifying"    # transient hub status while model receipts are reconciled
 NOT_INSTALLED = "not_installed"
 
 

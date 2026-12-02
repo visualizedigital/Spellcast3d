@@ -82,3 +82,49 @@ The manager ran the isolated RX calibration in two fresh processes. Cold calibra
 | Pixal3D submodule | `install.py`, `pixal3d/calibrate.py` |
 
 The five build hooks implement the required build-time checks. The multi-view entry point owns the optional model download, and the plain-text instructions are included in the artist release. These paths extend the nominal installer directory scope. The manager committed the original changes in parent `f1758e1` and Pixal3D `2741796`. Parent commit `d31b45a` integrated the child gitlink.
+
+## Round 2
+
+The six assigned Round 3 findings passed their CPU regressions. The version 4 calibration and the fresh-process product replay still need the RX. The earlier 177.6 s cold and 9.0 s warm measurements belong to version 3.
+
+| Finding | Change | Verification |
+|---|---|---|
+| 1 · Visibility | `gpu.py:213` matches each visibility setting against its vendor inventory before using the configured card. | With an RTX 4090 at index 0, GTX 1080 at index 1, `CUDA_VISIBLE_DEVICES=1` and `HIP_VISIBLE_DEVICES=0`, the hub selected the GTX. The child retained CUDA ordinal 1, PCI bus order, `PIXAL3D_CARD_SM=61` and `DISABLE_ADDMM_CUDA_LT=1`. |
+| 2 · Snapshot repair | `install/pixal_models.py:246` downloads an independent replacement on the snapshot filesystem, verifies size and SHA-256, then exchanges the snapshot entry with `os.replace` under the group lock. | Actual hard link and ordinary file. A wrong same-size download left the old entry intact. The correct download replaced the inode. Each subsequent offline retry made zero transport calls. |
+| 4 · Full repair | `install/pixal_models.py:225` locks both model groups, discards the regenerable copies, hashes every included source and rebuilds the dtype and int8 copies with the production CPU builder. The README gives the command. | A valid safetensors header survived an altered payload byte in each derived format. The test restored mtimes, ran full repair, and checked every regenerated tensor against the independent CPU references. It also damaged a source over 64 KiB in place, restored mtime and verified that full repair restored its exact pinned bytes. |
+| 5 · Hub responsiveness | `install/pixal_models.py:142`, `adapters/pixal3d.py:137` and `procman.py:489` share a background verifier across polls and admission. Multi-view shares the same worker and can await its group's result before choosing views. | With the base verifier deliberately paused, two real `GET /api/status` calls returned `verifying`, `GET /api/projects` returned 200 and a mesh submission to `POST /api/jobs` returned 409 with the queue still empty. One verifier ran. Releasing it restored admission. |
+| 6 · ROCm calibration | `pixal3d/modules/int8.py:154` supplies the Hi3D linear switch for runtime and HIP calibration. `pixal3d/calibrate.py:405` calls worker G's `warm_row_products(device)`. The version 4 receipt includes the switch, positive product calls and recorded `_row_product.hsaco` binaries. CUDA retains calibration version 3. | CPU tests cover the runtime veto, active flow int8, the product call, receipt invalidation on switch changes, missing binaries and zero calls. G's helper enumerates 16 shipped shape/dtype combinations and exercises two address ranges. [Hi3D Round 2](fix-hi3d.md#round-2) |
+| 7 · Lazy manifests | `install/rocm_manifests.py:54` validates model and wheel pins on ROCm access. The original pin names remain available to the fork installer and attestation scripts. | Two fresh Python processes independently withheld each manifest while importing the CUDA hub and calculating the Pixal3D fingerprint. Neither touched the withheld file. ROCm access then reported the filename and recovery action. Malformed and incomplete manifests were rejected. |
+
+### CPU evidence
+
+All model files, download fixtures, receipts and install-state fixtures used for these checks lived in temporary directories. The main checkout still has the manager's installed Pixal3D, Instant Meshes, LATO.2 and TriFlow entries. The suite used inert GPU discovery commands and the copy builder ran with both device visibility settings disabled. External downloads and uploads totaled **0 bytes**.
+
+| Run | Results |
+|---|---|
+| Hub venv · graphics card, ROCm provisioning, ROCm install, ROCm retopology, Linux and retopology install suites | **95 passed**, 41 Windows-only skips, 2.99 s. Log under `projects/gpu-jobs/fix-installer/round2-linux-cpu.log`. |
+| Pixal3D venv · full repair and Hi3D linear switch | **2 passed**, 19 deselected, 4.18 s. Log under `projects/gpu-jobs/fix-installer/round2-weights-cpu.log`. |
+| Older standalone multi-view suite | Collection on Linux requires Windows' `msvcrt`. The Linux provisioning suite directly exercises multi-view receipt reuse, damage and offline recovery. |
+
+### RX acceptance
+
+Run the following on the host. Allow **4–7 minutes** for the isolated cold calibration, warm calibration and 8,192 MiB frozen-bunker replay. The script reads the existing model and latent, uses a private Triton cache and writes its logs and JSON to `projects/gpu-jobs/fix-installer/round2.*/`. It keeps the decoded field in memory.
+
+```sh
+/usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /usr/bin/systemd-run --user --scope -q -p MemoryMax=25G -p MemorySwapMax=0 /home/ryan/spellcast3d-rocm/rocm-tests/tools/installer_calibration_job.sh
+```
+
+Acceptance requires a current version 4 receipt with `PIXAL3D_HI3D_INT8=off`, positive flow-int8 and RowProduct calls, zero warm misses, and 6,602,160 replay rows with positive receipt-backed product hits and zero product compilations. The Hi3D worker's separate 12,288 MiB replay can use this receipt.
+
+### Changed files and integration
+
+| Repository | Round 2 files |
+|---|---|
+| Parent · device selection | `code/spellcast/gpu.py`, `code/tests/test_graphics_card.py` (commit `54011fe`) |
+| Parent · installer | `code/spellcast/install/{components,pixal_models,rocm_manifests,state,wheels}.py` |
+| Parent · hub | `code/spellcast/adapters/pixal3d.py`, `code/spellcast/{multiview,procman}.py` |
+| Parent · tests and RX job | `code/tests/{test_pixal3d_weights,test_rocm_install,test_rocm_provisioning}.py`, `rocm-tests/tools/installer_calibration_job.sh`, `rocm-tests/tools/installer_calibration_probe.py` |
+| Parent · docs | `README.md` (AMD section), `rocm-tests/reports/fix-installer.md` |
+| Pixal3D | `pixal3d/calibrate.py`, `pixal3d/modules/int8.py`, `pixal3d/staged/hi3d.py` |
+
+The parent and Pixal3D Git indices both returned a read-only filesystem error while staging the remaining changes. The manager can commit the listed files and advance the Pixal3D gitlink. Release still requires the owner's approval to publish the five wheel assets, the matching source revisions and the documented empty-WSL acceptance run.

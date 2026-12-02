@@ -499,6 +499,8 @@ class ProcessManager:
             return UNSUPPORTED, reason or why, False, False
         if not supported:
             return UNSUPPORTED, why, status == install_state.INSTALLED, False
+        if status == install_state.VERIFYING:
+            return status, reason, False, True
         installing = self._installing(tp, status)
         if installing is not None:
             return INSTALLING, installing, False, True
@@ -579,7 +581,7 @@ class ProcessManager:
             state = blocked
             if blocked == UNSUPPORTED:
                 message = reason or f"{tp.name} cannot run on this computer."
-            elif blocked == INSTALLING:
+            elif blocked in (INSTALLING, install_state.VERIFYING):
                 message = reason
             else:
                 message = _not_installed(tp, reason)
@@ -621,6 +623,8 @@ class ProcessManager:
         blocked, reason, _, _ = self._availability(tp)
         if blocked == UNSUPPORTED:
             raise ToolError(reason or f"{tp.name} cannot run on this computer.")
+        if blocked == install_state.VERIFYING:
+            raise ToolError(reason)
         if blocked == NOT_INSTALLED:
             raise ToolError(_not_installed(tp, reason))
         if blocked == INSTALLING and not installing_ok:

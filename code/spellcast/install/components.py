@@ -246,8 +246,8 @@ def fetch_wheels(ctx: Ctx, projects: tuple[str, ...], title: str) -> None:
 def hip_wheels(ctx: Ctx, component, projects) -> tuple[Path, ...]:
     card = _card()
     arch = card.arch if card else ""
-    if arch != prebuilt.ROCM_MANIFEST["arch"]:
-        raise InstallError(f"The pinned HIP wheels require {prebuilt.ROCM_MANIFEST['arch']}, found {arch!r}.")
+    if arch != prebuilt.rocm_manifest()["arch"]:
+        raise InstallError(f"The pinned HIP wheels require {prebuilt.rocm_manifest()['arch']}, found {arch!r}.")
     try:
         files = prebuilt.fetch_rocm(projects, ctx.out.line, dry_run=ctx.dry_run)
     except OSError as exc:
@@ -679,6 +679,7 @@ class Forge(Component):
 # to measure again (a new wheel with new kernels, a new set of keys); another card is measured again by itself, and a
 # new Triton re-times the int8 tile by itself (pixal3d_calibration_work).
 PIXAL3D_CALIBRATION = 3        # 3: spconv's kernel choices for Hi3D's convolutions recorded too (once its models are here)
+PIXAL3D_ROCM_CALIBRATION = 4   # includes Hi3D RowProduct and the Hi3D int8 switch
 PIXAL3D_CALIBRATION_MODULE = "pixal3d.calibrate"
 PIXAL3D_CALIBRATION_FAILED = ("Warning: Pixal3D could not be calibrated for this graphics card (see the lines above). It "
                               "works all the same: it then tunes itself during its first 3D jobs. To measure the card "
@@ -859,13 +860,17 @@ def _uuid_key(text: object) -> str:
 def _rocm_cache_ready(record: dict) -> bool:
     """Verify the warm-up results, exact Triton specializations and measured flex_gemm tiles."""
     switches = {key: os.environ.get(key, "").strip().lower()
-                for key in ("PIXAL3D_INT8", "PIXAL3D_FUSED", "PIXAL3D_HI3D_INT8_ATTN")}
+                for key in ("PIXAL3D_INT8", "PIXAL3D_FUSED", "PIXAL3D_HI3D_INT8", "PIXAL3D_HI3D_INT8_ATTN")}
     if record.get("complete") is not True or record.get("switches") != switches:
         return False
     root = paths.venv_dir(paths.PIXAL3D) / "triton-cache"
     try:
         triton, conv = record["triton"], record["flex_gemm"]
-        stages = {"int8_layers", "fused", "codes", "rope", "hi3d_int8", "hi3d_fused", "hi3d_attention", "hi3d_voxelize"}
+        stages = {"int8_layers", "fused", "codes", "rope", "hi3d_int8", "hi3d_fused", "hi3d_attention",
+                  "hi3d_voxelize", "hi3d_row_product"}
+        if "hi3d_row_product" in triton["disabled"] or not any(
+                Path(key).name == "_row_product.hsaco" for key in triton["cache_files"]):
+            return False
         enabled = stages - set(triton["disabled"])
         if (not enabled or set(triton["warmed"]) != enabled or set(triton["checks"]) != enabled or
                 any(triton["checks"][s] is not True or triton["warmed"][s]["calls"] <= 0 for s in enabled)):
@@ -906,7 +911,8 @@ def pixal3d_calibration_work(gpu_info: gpu.GpuInfo | None = None,
         record = json.loads(pixal3d_calibration_file().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return "it is calibrated once for this PC's graphics card"
-    if not isinstance(record, dict) or record.get("version") != PIXAL3D_CALIBRATION:
+    version = PIXAL3D_ROCM_CALIBRATION if info.amd else PIXAL3D_CALIBRATION
+    if not isinstance(record, dict) or record.get("version") != version:
         return "it is calibrated once more for this PC's graphics card (a new version of the calibration)"
     if info.amd:
         if (record.get("arch") != info.arch or record.get("torch") != ROCM.torch[0].partition("==")[2]
@@ -1155,7 +1161,7 @@ def pixal3d_calibration_command(only: str = "", skip: str = "", check: bool = Tr
         if info is None or not gpu.pixal3d_supported(info)[0]:
             return None
     argv = [str(paths.venv_python(paths.PIXAL3D)), "-m", PIXAL3D_CALIBRATION_MODULE, "--version",
-            str(PIXAL3D_CALIBRATION)]
+            str(PIXAL3D_ROCM_CALIBRATION if torch_build() is ROCM else PIXAL3D_CALIBRATION)]
     if only:
         argv += ["--only", only]
     if skip:
@@ -1442,7 +1448,7 @@ class Pixal3D(Component):
         # --no-deps, as install.py: MoGe's metadata asks for torch and a source build of FlexGEMM
         ctx.pip(self.id, "--no-deps", moge, fail=_download_failed(self.title))
         if torch_build() is ROCM:
-            files = hip_wheels(ctx, self, tuple(prebuilt.ROCM_WHEELS))
+            files = hip_wheels(ctx, self, tuple(prebuilt.rocm_wheels()))
         else:
             fetch_wheels(ctx, prebuilt.PIXAL3D_LINUX, self.title)
             files = tuple(prebuilt.file(p) for p in prebuilt.PIXAL3D_LINUX)
@@ -1830,7 +1836,7 @@ class _RetopoTool(_PinnedModels):
         extras = build.pixal_extras if build is ROCM else self.torch_extras
         if build is ROCM:
             pins = [prebuilt.pin(n) for n in self.rocm_downloads]
-            pins.extend(prebuilt.ROCM_WHEELS[n]["sha256"] for n in self.rocm_wheels)
+            pins.extend(prebuilt.rocm_wheels()[n]["sha256"] for n in self.rocm_wheels)
         else:
             downloads, wheels = self._wheel_plan()
             pins = [prebuilt.pin(n) for n in downloads]

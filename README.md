@@ -75,6 +75,14 @@ the matching wheels in `code/whl-rocm/`. Follow the AMD section in the shipped a
 to set up GPU discovery before the first start. [Artist instructions](HOW%20TO%20USE%20-%20INSTRUCTIONS.txt)
 · [ROCm fork](https://github.com/visualizedigital/Spellcast3d/tree/rocm)
 
+If you suspect damaged Pixal3D weights, close the hub and run the following from the checkout root.
+This hashes the installed source files, fetches any missing or damaged sources, and rebuilds the
+dtype and int8 copies on the CPU. It includes multi-view when its pipeline or receipt is present.
+
+```sh
+PYTHONPATH=code code/venvs/pixal3d/bin/python -m spellcast.install.pixal_models models/pixal3d --full-repair
+```
+
 ## Image generators
 
 Pick one per asset on the Images page, under *Model*:
