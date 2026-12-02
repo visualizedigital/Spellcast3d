@@ -42,12 +42,12 @@ print(torch.cuda.get_device_name(), torch.__version__, gradio.__version__)
 PY
         systemd-run --user --scope -q -p MemoryMax=22G -p MemorySwapMax=0 \
             "$pix" "$hub_test" forge --run "$run"
-        rg -i 'Using PyTorch Cross Attention' "$run/code/logs/forge.log"
+        grep -iE 'Using PyTorch Cross Attention' "$run/code/logs/forge.log"
         ;;
     texture)
         systemd-run --user --scope -q -p MemoryMax=25G -p MemorySwapMax=0 \
             "$pix" "$hub_test" texture --run "$run"
-        rg 'Starting Qwen-Image.*\(ROCm[0-9]+' "$run/code/logs/qwen.log"
+        grep -E 'Starting Qwen-Image.*\(ROCm[0-9]+' "$run/code/logs/qwen.log"
         for key in omnitexture glb; do
             mesh=$("$pix" -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$run/result.json" "$key")
             render "$mesh" "$run/$key-render"
