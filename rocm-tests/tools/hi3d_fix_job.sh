@@ -6,7 +6,7 @@ root=$(cd -- "$tools/../.." && pwd)
 jobs="$root/projects/gpu-jobs/fix-hi3d"
 gpu="$root/code/venvs/pixal3d/bin/python"
 hub="$root/code/venvs/hub/bin/python"
-case ${1:-} in capture|replay|drone) mode=$1 ;; *) exit 2 ;; esac
+case ${1:-} in capture|replay|drone|verify) mode=$1 ;; *) exit 2 ;; esac
 mkdir -p "$jobs"
 run=$(mktemp -d "$jobs/$mode.XXXXXX")
 echo "$run"
@@ -18,6 +18,15 @@ unset SPARC3D_SPARSE_BACKEND PIXAL3D_HI3D_INT8_ATTN SPELLCAST_HI3D_CODE PYTHONPA
 sha256sum code/hi3d/sparc3d/{models/autoencoders/streamed,ops/sparse_backend,nn/fused,nn/sparse/attention/backend}.py \
     >"$run/hi3d.sha256"
 case "$mode" in
+    verify)
+        replay_status=0
+        drone_status=0
+        "$tools/hi3d_fix_job.sh" replay >"$run/replay.path" || replay_status=$?
+        "$tools/hi3d_fix_job.sh" drone >"$run/drone.path" || drone_status=$?
+        printf '{"replay":%d,"drone":%d}\n' "$replay_status" "$drone_status" >"$run/status.json"
+        cat "$run"/{replay.path,drone.path,status.json}
+        (( replay_status == 0 && drone_status == 0 ))
+        ;;
     capture)
         "$hub" "$tools/hi3d_capture_hub.py" "$run"
         export SPELLCAST_HI3D_CODE="$run/spellcast/code/hi3d"
@@ -41,7 +50,14 @@ case "$mode" in
         for budget in 12288 8192; do
             "$gpu" "$tools/hi3d_field_replay.py" decode "$frozen/bunker-p3.pt" "$budget" "$run/$budget"
         done
-        "$gpu" "$tools/hi3d_field_replay.py" compare "$run/12288" "$run/8192" "$run/comparison.json"
+        if ! "$gpu" "$tools/hi3d_field_replay.py" compare "$run/12288" "$run/8192" "$run/comparison.json"; then
+            test -s "$run/comparison.json"
+            # Separate repeatability at a fixed partition from variation across budgets.
+            "$gpu" "$tools/hi3d_field_replay.py" decode "$frozen/bunker-p3.pt" 8192 "$run/8192-repeat"
+            "$gpu" "$tools/hi3d_field_replay.py" compare "$run/8192" "$run/8192-repeat" \
+                "$run/repeat-comparison.json" --same-budget-control
+            exit 1
+        fi
         ;;
     drone)
         props="$root/projects/rocm-test"
