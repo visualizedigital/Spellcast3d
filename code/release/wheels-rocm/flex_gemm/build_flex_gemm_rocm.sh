@@ -61,8 +61,6 @@ echo "building $WHEEL for $PYTORCH_ROCM_ARCH (log: $WORK/build.log)"
 rm -rf "$WORK/check" && "$PYTHON" -m zipfile -e "$WORK/wheel/$WHEEL" "$WORK/check"
 [ -f "$WORK/check/flex_gemm/kernels/triton/spconv/__init__.py" ] ||
     { echo "$WHEEL has no flex_gemm/kernels/triton" >&2; exit 1; }
-find "$WORK/check" -name '*.so' | sort | while read -r so; do
-    echo "${so#"$WORK/check/"}: $(grep -aoE 'amdgcn-amd-amdhsa--gfx[0-9a-z]+' "$so" | sort -u | tr '\n' ' ')"
-done
+"$PYTHON" "$(dirname "$PATCH")/../../../spellcast/install/rocm_wheel.py" "$PYTORCH_ROCM_ARCH" "$WORK/wheel/$WHEEL"
 mv "$WORK/wheel/$WHEEL" "$OUT/"
 echo "$OUT/$WHEEL  sha256 $(sha256sum "$OUT/$WHEEL" | cut -d' ' -f1)  built in $SECONDS s"

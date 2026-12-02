@@ -30,8 +30,12 @@ from spellcast.install import components, layout
 Git = Callable[..., str]
 ROOT_OF_A_RELEASE = [".git", "HOW TO USE - INSTRUCTIONS.txt", "README - LICENSE.txt", "code", "models", "run-browser",
                      "tools"]
+UPDATER = layout.SCRIPTS[layout.HERE][-1]
+LAUNCHER = layout.SCRIPTS[layout.HERE][0]
+SCRIPT_V1 = "@echo off\n" if layout.HERE == "windows" else "#!/bin/sh\n"
+SCRIPT_V2 = SCRIPT_V1 + ("rem two\n" if layout.HERE == "windows" else "# two\n")
 OLD_PATTERNS = ("/*", "!/code/tests/")              # the sparse checkout of the first release
-ROOT_FILES_LEFT_OUT = [".gitattributes", ".gitignore", ".gitmodules", "DEVELOPERS.md", "LICENSE", "README.md",
+ROOT_FILES_LEFT_OUT = [".gitattributes", ".gitignore", ".gitmodules", "DEVELOPERS.md", "LICENSE", "PORTING-ROCM.md", "README.md",
                        "prepare_release.py", "spellcast3d-stage-by-stage.gif", "spellcast_yt_video_demo_banner.jpg"]
 
 
@@ -53,6 +57,39 @@ def _git_exe() -> str:
         pytest.skip("no git")
 
 
+def _gitmodules(git_exe: str) -> dict[str, dict[str, str]]:
+    out = subprocess.run([git_exe, "-C", str(paths.ROOT), "config", "-f", ".gitmodules", "--list"], check=True,
+                         capture_output=True, text=True).stdout
+    entries: dict[str, dict[str, str]] = {}
+    for line in out.splitlines():
+        key, _, value = line.partition("=")
+        name, _, field = key[len("submodule."):].rpartition(".")
+        entries.setdefault(name, {})[field] = value
+    return entries
+
+
+def test_the_retopology_submodules_are_pinned() -> None:
+    if not (paths.ROOT / ".git").exists():
+        pytest.skip("no parent gitlinks in an unpacked source release")
+    git_exe = _git_exe()
+
+    def git(folder, *args):
+        return subprocess.check_output([git_exe, "-C", str(folder), *args], text=True).strip()
+
+    entries = _gitmodules(git_exe)
+    assert entries["lato2"] == {"path": "code/lato2", "url": "https://github.com/visualizedigital/LATO2-stableprojectorz.git",
+                                "branch": "rocm", "ignore": "untracked", "shallow": "true"}
+    assert entries["triflow"] == {"path": "code/triflow", "url": "https://github.com/visualizedigital/triflow.git",
+                                  "branch": "rocm", "ignore": "untracked", "shallow": "true"}
+    for name in ("lato2", "triflow"):
+        path = f"code/{name}"
+        mode, commit, kind, entry = git(paths.ROOT, "ls-files", "-s", "--", path).split()
+        assert (mode, kind, entry) == ("160000", "0", path)
+        assert commit == git(paths.ROOT, "rev-parse", f"HEAD:{path}").strip()
+        if (paths.ROOT / path / ".git").exists():
+            assert git(paths.ROOT / path, "rev-parse", "HEAD").strip() == commit
+
+
 def test_the_tests_are_left_out_and_profiling_is_not() -> None:
     pr = _prepare_release()
     assert pr.RELEASE_LEAVES_OUT is layout.LEAVES_OUT and "code/tests/" in pr.RELEASE_LEAVES_OUT
@@ -72,7 +109,7 @@ def test_the_folder_shows_what_an_artist_uses_and_every_root_entry_is_decided() 
     assert sorted([".git", *layout.SHOWN]) == ROOT_OF_A_RELEASE and not set(layout.SHOWN) & set(layout.LEAVES_OUT)
     assert all(pr.left_out(name) for name in ROOT_FILES_LEFT_OUT)
     for kept in ("code/LICENSE", "code/forge/LICENSE", "code/forge/README.md", "code/pixal3d/.gitignore",
-                 "README - LICENSE.txt", "HOW TO USE - INSTRUCTIONS.txt", "tools/update.bat", "models/README.txt"):
+                 "README - LICENSE.txt", "HOW TO USE - INSTRUCTIONS.txt", UPDATER, LAUNCHER, "models/README.txt"):
         assert not pr.left_out(kept), kept
     assert pr.undecided_root_entries(["code/a.py", "LICENSE", "NEW.md", "notes/x.txt", "tools/update.bat"]) == ["NEW.md",
                                                                                                              "notes"]
@@ -145,10 +182,10 @@ def _origin(tmp_path: Path, git: Git) -> Path:
     origin = tmp_path / "origin"
     _write(origin, {
         ".gitattributes": "*.bat text eol=crlf\n", ".gitignore": "/projects/\n/spellcast3d-config.ini\n",
-        "README.md": "for GitHub\n", "DEVELOPERS.md": "d\n", "LICENSE": "agpl\n", "prepare_release.py": "pass\n",
+        "PORTING-ROCM.md": "handoff\n", "README.md": "for GitHub\n", "DEVELOPERS.md": "d\n", "LICENSE": "agpl\n", "prepare_release.py": "pass\n",
         "spellcast_yt_video_demo_banner.jpg": "for GitHub\n", "spellcast3d-stage-by-stage.gif": "for GitHub\n",
         "HOW TO USE - INSTRUCTIONS.txt": "how\n", "README - LICENSE.txt": "licenses\n",
-        "run-browser/run.bat": "@echo off\n", "tools/update.bat": "@echo off\n", "models/README.txt": "m\n",
+        LAUNCHER: SCRIPT_V1, UPDATER: SCRIPT_V1, "models/README.txt": "m\n",
         "code/LICENSE": "agpl\n", "code/spellcast/z.py": "z1\n", "code/spellcast/profiling/p.py": "p\n",
         "code/tests/test_x.py": "t1\n", "code/tests/web/y.test.mjs": "y\n"})
     git(tmp_path, "init", "-b", "main", str(origin))
@@ -194,7 +231,7 @@ def _status(git: Git, folder: Path) -> str:
 
 FILES_OF_A_RELEASE = ["HOW TO USE - INSTRUCTIONS.txt", "README - LICENSE.txt", "code/LICENSE",
                       "code/spellcast/profiling/p.py", "code/spellcast/z.py", "models/README.txt",
-                      "run-browser/run.bat", "tools/update.bat"]
+                      LAUNCHER, UPDATER]
 
 
 def test_a_sparse_release_clone_leaves_them_out_and_still_updates(tmp_path: Path, git: Git,
@@ -205,7 +242,7 @@ def test_a_sparse_release_clone_leaves_them_out_and_still_updates(tmp_path: Path
     assert _root(staging) == ROOT_OF_A_RELEASE
     assert _files(staging) == FILES_OF_A_RELEASE
     assert (staging / "code/tool/README.md").is_file() and (staging / "code/tool/LICENSE").is_file()
-    assert (staging / "tools/update.bat").read_bytes() == b"@echo off\r\n"       # .gitattributes, read from the index
+    assert (staging / UPDATER).read_text() == SCRIPT_V1       # .gitattributes, read from the index
     _write(staging, {"projects/a/project.json": "{}", "spellcast3d-config.ini": "[image]\n"})
     assert _status(git, staging) == "", "the .gitignore in git's index is not read"
     # The installer asks which tools are submodules: the file is not in the folder, git's index has it.
@@ -234,7 +271,7 @@ def test_a_sparse_release_clone_leaves_them_out_and_still_updates(tmp_path: Path
         ".gitattributes": "*.bat text eol=crlf\n*.cmd text eol=crlf\n", ".gitignore": "/projects/\n/spellcast3d-config.ini\n/exports/\n",
         ".gitmodules": (origin / ".gitmodules").read_text(encoding="utf-8").replace(tool.as_uri(), moved.as_uri()),
         "README.md": "for GitHub, edited\n", "LICENSE": "agpl 2\n", "code/LICENSE": "agpl 2\n", "prepare_release.py": "print()\n",
-        "tools/update.bat": "@echo off\nrem two\n", "tools/new.cmd": "@echo off\n",
+        UPDATER: SCRIPT_V2, "tools/new.cmd": "@echo off\n",
         "code/spellcast/z.py": "z2\n", "code/tests/test_x.py": "t2\n", "code/tests/new.py": "n\n"})
     git(origin, "add", "-A")
     git(origin, "commit", "-m", "two")
@@ -245,7 +282,7 @@ def test_a_sparse_release_clone_leaves_them_out_and_still_updates(tmp_path: Path
                                       "tools/new.cmd"])
     assert (staging / "code/spellcast/z.py").read_text(encoding="utf-8") == "z2\n"
     assert (staging / "code/LICENSE").read_text(encoding="utf-8") == "agpl 2\n"
-    assert (staging / "tools/update.bat").read_bytes() == b"@echo off\r\nrem two\r\n"
+    assert (staging / UPDATER).read_text() == SCRIPT_V2
     assert (staging / "tools/new.cmd").read_bytes() == b"@echo off\r\n", "the new .gitattributes line is not read"
     assert (staging / "code/tool/launch.py").read_text(encoding="utf-8") == "v2\n", "the tool did not move to its pin"
     assert git(staging, "config", "--get", "submodule.code/tool.url").strip() == moved.as_uri()

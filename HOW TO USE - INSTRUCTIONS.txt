@@ -89,6 +89,25 @@
 
 -------------------------------------------------------------------------------
 
+	AMD RADEON RX 9070 XT ON WSL2 (gfx1201, 16 GB)
+
+	1. Use Ubuntu 24.04 under WSL2 with AMD's compatible Windows Radeon driver. Follow AMD's
+	   WSL installation guide to obtain amdgpu-install for Ubuntu and install the WSL runtime:
+	   https://rocm.docs.amd.com/projects/radeon-ryzen/en/docs-7.2/docs/install/installrad/wsl/install-radeon.html
+	       sudo amdgpu-install -y --usecase=wsl,rocm --no-dkms
+	       /opt/rocm/bin/rocminfo
+	   Continue when rocminfo lists gfx1201. This probe must work before Spellcast selects its PyTorch build.
+	2. Install the tools for the launcher and the Qwen engine build:
+	       sudo apt install git curl unzip build-essential cmake
+	3. In your Linux home folder, obtain the fork and start its installer:
+	       git clone --branch rocm --recurse-submodules https://github.com/visualizedigital/Spellcast3d.git
+	       cd Spellcast3d
+	       ./run-browser/run-spellcast3d.sh
+	   The five compiled HIP wheels use the fork's rocm-wheels-1 release (about 37 MB).
+	   Until the owner publishes it, the matching local wheels are needed under code/whl-rocm/.
+	   Allow about 27 GB for Pixal3D models, 22 GB extra for multi-view, 11.4 GB for Hi3D
+	   and 16.3 GB for the default image and texturing models, plus packages and working space.
+
 	LINUX
 
 	Spellcast3D also runs on Linux, with the same cards (GTX 10xx and newer) and the same stages.

@@ -23,6 +23,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import sdcpp
 from .. import certs, gpu, paths
 from . import submodules, venvs
 from .components import PROBE_URLS, Component, git_exe, torch_build
@@ -251,6 +252,8 @@ def _check_system(r: Report, todo: list[Component], gpu_info: gpu.GpuInfo | None
     problem = c_compiler_problem(cuda_library) if compiling else None
     for c in todo:      # a tool is told everything it lacks at once
         needs = []
+        if gpu_info and gpu_info.amd and c.id == paths.QWEN and sdcpp.hip_missing() and not shutil.which("cmake"):
+            needs.append("Building the HIP image engine requires cmake (Ubuntu: sudo apt install cmake).")
         if problem and c.id in compiling:
             needs.append(f"This tool prepares its GPU programs with a C compiler at their first use, and {problem}.")
         lacking = [(library, package) for library, package, tools in SYSTEM_LIBRARIES
@@ -267,7 +270,7 @@ def _check_gpu(r: Report, todo: list[Component], gpu_info: gpu.GpuInfo | None) -
     needs_gpu = [c for c in todo if c.uses_gpu]
     if gpu_info is None:
         msg = ("No supported graphics card was detected. Check that nvidia-smi (NVIDIA) or rocminfo "
-               "(AMD/Linux) can see the graphics card, then start again.")
+               "(AMD/Linux) can see the graphics card. For WSL setup see the AMD section in HOW TO USE - INSTRUCTIONS.txt.")
         if needs_gpu:
             r.block(needs_gpu, msg)
         else:

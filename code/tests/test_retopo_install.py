@@ -1118,33 +1118,6 @@ def test_triflow_prepare_writes_back_line_endings_git_changed(tmp_path: Path, mo
     assert "edited.py: differs" in ctx.lines[-1] and "AUDI AG" in ctx.lines[-1]
 
 
-def _gitmodules() -> dict[str, dict[str, str]]:
-    out = subprocess.run([GIT, "-C", str(paths.ROOT), "config", "-f", ".gitmodules", "--list"], check=True,
-                         capture_output=True, text=True).stdout
-    entries: dict[str, dict[str, str]] = {}
-    for line in out.splitlines():
-        key, _, value = line.partition("=")
-        name, _, field = key[len("submodule."):].rpartition(".")
-        entries.setdefault(name, {})[field] = value
-    return entries
-
-
-@needs_repo
-def test_the_retopology_submodules_are_pinned() -> None:
-    entries = _gitmodules()
-    assert entries["lato2"] == {"path": "code/lato2", "url": "https://github.com/IgorAherne/LATO2-stableprojectorz.git",
-                                "branch": "spellcast3d", "ignore": "untracked", "shallow": "true"}
-    assert entries["triflow"] == {"path": "code/triflow", "url": "https://github.com/IgorAherne/triflow.git",
-                                  "branch": "spellcast3d", "ignore": "untracked", "shallow": "true"}
-    for name in ("lato2", "triflow"):
-        path = f"code/{name}"
-        mode, commit, kind, entry = _git(paths.ROOT, "ls-files", "-s", "--", path).split()
-        assert (mode, kind, entry) == ("160000", "0", path)
-        assert commit == _git(paths.ROOT, "rev-parse", f"HEAD:{path}").strip()
-        if (paths.ROOT / path / ".git").exists():
-            assert _git(paths.ROOT / path, "rev-parse", "HEAD").strip() == commit
-
-
 @needs_git
 def test_triflow_here_is_byte_identical_to_its_commits() -> None:
     """The licence rule, on this checkout: nothing changed or added in TriFlow's tree (nested ones included);

@@ -23,18 +23,23 @@ def test_retopo_pins_replace_cuda_packages(tool, names, downloads, tmp_path, mon
     monkeypatch.setattr(paths, "INSTALL_TMP", tmp_path / "reqs")
     monkeypatch.setattr(wheels, "ROCM_DIR", tmp_path / "wheels")
     wheels.ROCM_DIR.mkdir()
-    for wheel in wheels.rocm_files():
-        wheel.write_bytes(wheel.name.encode())
+    monkeypatch.setattr(wheels, "LINUX_DIR", tmp_path / "cache")
     projects, files = tool._wheel_plan()
     assert projects == downloads and {p.name.split("-")[0] for p in files} == names
     assert tool.supported(AMD) == (True, "")
     assert not tool.supported(replace(AMD, arch="gfx1100"))[0]
     before = tool.fingerprint()
-    next(wheels.ROCM_DIR.glob("flex_gemm-*.whl")).write_bytes(b"new build")
-    assert before != tool.fingerprint()
+    (wheels.ROCM_DIR / wheels.ROCM_WHEELS["flex_gemm"]["file"]).write_bytes(b"unpublished build")
+    assert before == tool.fingerprint()
+    validated = []
+    def provision(ctx, component, projects):
+        validated.extend(projects)
+        return wheels.rocm_files(projects)
+    monkeypatch.setattr(components, "hip_wheels", provision)
     commands = []
     ctx = SimpleNamespace(dry_run=False, pip=lambda _, *args, **kwargs: commands.append(args))
     tool._pip_packages(ctx)
+    assert tuple(validated) == tool.rocm_wheels
     assert set(map(str, files)) <= set(commands[-1])
     lines = [line.split("#", 1)[0] for p in paths.INSTALL_TMP.iterdir() for line in p.read_text().splitlines()]
     assert not any(line.startswith(("spconv", "cumm", "torchsparse", "flash_attn")) for line in lines)

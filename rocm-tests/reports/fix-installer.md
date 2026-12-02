@@ -1,0 +1,66 @@
+# ROCm installer and release fix round
+
+Reviewed 2026-12-01. The five release assets passed cold and offline reuse tests. Independent upstream and ROCm model installations agreed on **34 files totaling 49,450,409,980 bytes**, plus the NAF source tree. The RX cold/warm calibration check is pending.
+
+## Changes and verification
+
+| Finding | Implementation | Evidence |
+|---|---|---|
+| P1 #4 · HIP wheels | `code/spellcast/install/wheels.py:67` uses the existing resumable downloader. `components.py:246` checks the selected architecture and runs the validator with the component's own Python before pip installs the wheel. Pixal3D and both retopology tools call it. | All 5 shipped wheel files matched their manifest. With the local wheel directory empty, loopback served **5 requests / 37,280,615 bytes**. A subsequent install with the server stopped made **0 requests**. Same-size corrupt local, cached and downloaded wheel cases are covered. |
+| P1 #4 · Target and bootstrap | `code/spellcast/install/rocm_wheel.py:13` checks Linux x86-64, CPython 3.11, HIP torch `2.11.0+rocm7.13.0a20260425`, the C++11 ABI and `gfx1201`. Each of the five builders runs the validator on its actual wheel. The host's `rocminfo` bootstrap is in `HOW TO USE - INSTRUCTIONS.txt:92`, linked from `README.md:70`. `preflight.py:232` checks for `cmake` when Qwen needs a HIP runtime build. | All five real wheels passed in the installed Pixal3D venv. Tests reject an incorrect torch build, an incorrect card, a wrong ELF target and a mislabeled bundle whose ELF target disagrees. Qwen alone is blocked when its build requires a missing `cmake`. |
+| P1 #5 · Packaging | `code/spellcast/install/layout.py:28` excludes the handoff and `rocm-tests/`. `prepare_release.py:1486` recognizes excluded root directories. Artist instructions and pin files ship. The fork URL/gitlink check moved from the Windows-only module to `code/tests/test_release_contents.py:71`. Launcher and updater tests use the target platform. | Root decisions returned `[]` in both the working and pinned checkouts. Strict Linux staging passed on the installer candidate over local recursive gitlinks at parent `c28c5d8`. ZIP CRC and POSIX launcher mode `100755` passed. Archive **2,717 entries / 347,533,209 bytes**. |
+| P1 #6 · Models | `code/spellcast/install/pixal3d-models.json` pins the files the original installer resolved. `pixal_models.py:87` hashes existing weights, repairs against immutable pins, verifies repaired bytes and atomically publishes the offline refs and verification receipt. `code/pixal3d/install.py:587` selects it for the ROCm model install. `code/spellcast/multiview.py:80` uses the same pins and checks for the optional download. | The two independent manifests match byte-for-byte. Both single-view and multi-view CPU regressions reject changed bytes under the original filename. The multi-view test also restores the original mtime. A receipt alone cannot make changed files available. |
+| P2 old-5 · GPU selection | `code/spellcast/gpu.py:153` enumerates both vendors, keeps NVIDIA display indices and tracks the ROCm ordinal separately. `pick()` ranks actual support first, respects explicit indices and UUIDs, and retains the NVIDIA ordering. `tools_env()` carries a selected AMD device into child processes using its HIP ordinal. | CPU inventories cover GTX 980 + RX 9070 XT, larger unsupported gfx1100 + gfx1201, and two NVIDIA cards. A child reconstructs the selected display card from its vendor-specific environment. Mixed-host hardware binding remains unmeasured. |
+| P2 old-11 · Calibration | `code/pixal3d/pixal3d/calibrate.py:601` records successful checks and positive call counts per enabled family, with disabled families named separately. Triton's compiler listener records the actual group files, metadata and HIP binaries. The convolution step records the measured tuner keys and choices. `code/spellcast/install/components.py:859` validates both sections before accepting an installed record. | CPU tests cover zero calls, failed int8, intentionally disabled int8, an unrelated surviving binary, a missing tile and selective repair. Lost or truncated groups can compile again and changed tile choices can retune. Hardware timing and process-to-process cache reuse await the RX job below. |
+
+The validator reads AMDGPU ELF64 code objects inside Clang's offload bundles, including the machine and architecture flags. CuMesh's CPU-only xatlas binding is exempt. The pinned nvdiffrast wheel also passed the separate notice check against the corrected source, including all 15 copied headers and the full 4,445-byte licence. Its existing SHA-256 is suitable for the manifest. The corresponding builder change is already in parent commit `47274b0` with the notice worker's edits.
+
+## Model identity
+
+| Install selection | Files | Bytes | Pinned identity |
+|---|---:|---:|---|
+| Pixal3D single-view, MoGe, DINOv3, RMBG and NAF checkpoint | 25 | 27,450,090,500 | All loaded source model files, config and RMBG model code |
+| Optional Pixal3D multi-view | 9 | 22,000,319,480 | Pipeline JSON, four JSON/weight pairs |
+| NAF source | Whole tree | — | Commit `37f2dfc180f2de53d98bd601109c0da0dd6b0f43` |
+
+- Pixal3D resolved to `b0cb2e1b794cab9aa0ac38a95d794a4d9337437f`. MoGe resolved to `39c4d5e957afe587e04eec59dc2bcc3be5ecd968`. The DINOv3 and RMBG release archives and their extracted model files have independent size and SHA-256 pins.
+- NAF tree SHA-256 is `d5615e1f87c3c2013f9511bb01e6a2c4111ee3352ade3a5ac0e123b3ae601015`. Checkpoint SHA-256 is `c096c1ab2217a5c3ac136365f721685e2201379cb69d509cfb0261183847c98f`.
+- In a separate empty scratch cache the upstream Pixal3D installer at `e883514` fetched its own archives, NAF, and both HF selections. The venv's torch 2.11 needed a wrapper dropping the retired `calling_fn` argument to its private torch.hub helper. The requested repo, revision and files followed the upstream code. The installed ROCm cache and independently downloaded HF blobs were hashed before identical scratch blobs were hard-linked to save space.
+- The independent manifest files `upstream-identity.json` and `rocm-identity.json` both hash to `cc047230a2acc1184a72bf1b2a3ce76fa316e5b0d057008e2b727c94a8a0211d`. Running the new provisioner offline on scratch took **23.37 s** for the single-view set and **20.69 s** for multi-view. It wrote the receipts in scratch. A second scratch install started with just the verified HF files. It downloaded the 1.95 GB of DINOv3 and RMBG archives plus the pinned NAF source and checkpoint through the production installer. All 25 single-view files passed verification in 79.87 s.
+- Historical RTX comparison — **weight identity unverified**. This attestation covers installations resolved on this machine and sources pinned for future runs.
+
+## Reproduction and remaining work
+
+All scratch artifacts below are under `projects/gpu-jobs/fix-installer/`. CPU regressions against the pinned checkout passed **82 tests**. The one skip checks Windows' Hidden flag. An earlier shared-tree run saw an intermittent Linux child-lifeline test failure. That test passed on retry. The live retopology pin check also detected TriFlow advancing ahead of its parent gitlink during concurrent work. Strict staging and the passing suite used the pinned gitlinks.
+
+| Check | Evidence |
+|---|---|
+| CPU suite | `cpu-pinned.log`; six installer, release, graphics-card and Linux test modules, using inert discovery binaries on PATH |
+| Real wheel cold/warm transfer | `wheel_transfer.py`, `wheel-transfer.log` |
+| Real wheel ABI and target | `code/venvs/pixal3d/bin/python code/spellcast/install/rocm_wheel.py gfx1201 code/whl-rocm/*.whl` from the project root |
+| Strict staging and ZIP | `stage.py`, `stage.log`, `release.9ilfxfb5/linux-test.zip` |
+| Independent weights | `compare_downloads.py`, `attestation.log`, `offline-models.log`, `fresh-aux.log`, both identity JSONs |
+| Convolution acceptance predicate | `archived-tile-check.log`; read-only replay on the previous RX cache found 64 measured tuner entries for 23 FP16 shapes and 10 FP32 VAE shapes |
+
+**RX calibration** takes an estimated 4–8 minutes once the lock is acquired. The wrapper creates a disposable venv and independent caches. Two separate Python processes run exactly the warmed configurations. It checks for positive calls, installer acceptance of the calibration record, zero warm Triton misses and unchanged flex_gemm choices. Evidence lands in `calibration.*/host.log`, `cold.log`, `warm.log`, `cold.json` and `warm.json`.
+
+```bash
+/usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/projects/gpu-jobs/fix-installer/run-calibration.sh
+```
+
+**Publication remains with the owner.** The prospective `visualizedigital/Spellcast3d` tag is `rocm-wheels-1`. Publish the exact five assets named in `rocm-wheels.json` only after approval, integrate the Pixal3D child and its parent gitlink, and ship the installer, corrected notices and AMD artist instructions. A rebuilt asset needs a fresh size, SHA-256 and target check. This round made no uploads or pushes.
+
+**Clean WSL acceptance is deferred as requested.** After publication, use a separate Ubuntu 24.04 WSL2 distribution on the RX with empty home and project caches. Install the matching host Radeon driver and AMD's WSL user-space runtime, confirm `/opt/rocm/bin/rocminfo` lists `gfx1201`, then install the listed host tools and start the fork's Linux launcher. Use no copied wheels, models or venvs. Save the install log, card and torch build, five wheel hashes and model receipts. In a new hub project import a reference PNG, enqueue the textured mesh job via `POST /api/jobs` and wait for success. Export the prop via `POST /api/projects/{project}/props/{prop_id}/export` with `{"stage":"mesh","format":"glb"}`. Confirm the GLB version and declared size, parse its mesh and material, and compare its digest with the generated GLB. Record timings and bytes. The existing artist installation stays separate.
+
+## Changed files
+
+| Repository | Files |
+|---|---|
+| Parent, installer | `code/spellcast/install/{components.py,layout.py,preflight.py,wheels.py,rocm_wheel.py,rocm-wheels.json,pixal_models.py,pixal3d-models.json}` |
+| Parent, selection and optional models | `code/spellcast/gpu.py`, `code/spellcast/multiview.py` |
+| Parent, release and docs | `prepare_release.py`, `README.md`, `HOW TO USE - INSTRUCTIONS.txt`, `rocm-tests/reports/fix-installer.md` |
+| Parent, build-time verification | `code/release/wheels-rocm/cumesh/build_cumesh_rocm.sh`, `flex_gemm/build_flex_gemm_rocm.sh`, `nvdiffrast/build_nvdiffrast_rocm.sh`, `nvdiffrec_render/build_nvdiffrec_render_rocm.sh`, `o_voxel/build_o_voxel_rocm.sh` under the same wheel-builder directory |
+| Parent, tests | `code/tests/{test_linux.py,test_release_contents.py,test_retopo_install.py,test_rocm_install.py,test_rocm_retopo.py,test_rocm_provisioning.py}` |
+| Pixal3D submodule | `install.py`, `pixal3d/calibrate.py` |
+
+The five build hooks implement the required build-time checks. The multi-view entry point owns the optional model download, and the plain-text instructions are included in the artist release. These paths extend the nominal installer directory scope. The current sandbox has a read-only Git index in each repository. The manager owns the child commit and gitlink integration.

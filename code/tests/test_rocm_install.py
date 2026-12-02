@@ -23,8 +23,7 @@ def amd(monkeypatch, tmp_path):
     monkeypatch.setattr(gpu, "query_gpus", lambda: [AMD])
     monkeypatch.setattr(components, "_card", lambda: AMD)
     monkeypatch.setattr(wheels, "ROCM_DIR", tmp_path)
-    for path in wheels.rocm_files():
-        path.write_bytes(path.name.encode())
+    monkeypatch.setattr(wheels, "LINUX_DIR", tmp_path / "cache")
     components.torch_build.cache_clear()
     yield
     components.torch_build.cache_clear()
@@ -49,15 +48,14 @@ def test_hip_plan_pins_the_sdk_launcher_and_local_wheels(amd, monkeypatch, tmp_p
     assert any(all(str(p) in cmd for p in wheels.rocm_files()) and "--no-deps" in cmd for cmd in commands)
     assert any("pyfqmr==0.5.0" in cmd for cmd in commands)
     assert any("pixal3d.calibrate" in cmd for cmd in commands)
-    for excluded in ("--models-only", "pixal3d_kernels", "flash_attn", "natten", "sageattention", "cu126",
+    assert any("--models-only" in cmd for cmd in commands)
+    for excluded in ("pixal3d_kernels", "flash_attn", "natten", "sageattention", "cu126",
                      "cu128", "xformers", "torchaudio"):
         assert not any(excluded in cmd for cmd in commands)
     old = pixal.fingerprint()
-    wheels.rocm_files()[0].write_bytes(b"rebuilt")
-    assert old != pixal.fingerprint()
-    wheels.rocm_files()[0].unlink()
-    with pytest.raises(InstallError, match="build_cumesh_rocm.sh"):
-        pixal._packages_elsewhere(ctx, None)
+    (wheels.ROCM_DIR / next(iter(wheels.ROCM_WHEELS.values()))["file"]).write_bytes(b"unpublished rebuild")
+    assert old == pixal.fingerprint()
+    assert any("rocm_wheel.py gfx1201" in cmd for cmd in commands)
 
 
 def test_rocm_calibration_does_not_schedule_cuda_steps(amd, monkeypatch, tmp_path):
@@ -79,7 +77,7 @@ def test_rocm_calibration_does_not_schedule_cuda_steps(amd, monkeypatch, tmp_pat
     assert components.pixal3d_calibration_work()
     (cache / "hash").mkdir()
     (cache / "hash/kernel.hsaco").touch()
-    assert components.pixal3d_calibration_work() is None
+    assert components.pixal3d_calibration_work()
 
 
 def test_rocm_preflight_ignores_the_cuda_linker_stub(amd, monkeypatch):
@@ -139,7 +137,7 @@ def test_pixal3d_verification_checks_only_the_hip_dependencies(monkeypatch):
         imports.append(name)
         if name in missing:
             raise ImportError(name)
-        if name in (*wheels.ROCM_VERSIONS, "moge.model.v2", "utils3d"):
+        if name in (*wheels.ROCM_WHEELS, "moge.model.v2", "utils3d"):
             return object()
         if name == "PIL":
             return SimpleNamespace(Image=object())
@@ -147,7 +145,7 @@ def test_pixal3d_verification_checks_only_the_hip_dependencies(monkeypatch):
 
     monkeypatch.setattr(builtins, "__import__", check)
     assert verify()
-    assert set(wheels.ROCM_VERSIONS) <= set(imports)
+    assert set(wheels.ROCM_WHEELS) <= set(imports)
     assert not {"flash_attn", "natten", "pixal3d_kernels"}.intersection(imports)
     missing.add("nvdiffrast")
     assert not verify()
@@ -185,20 +183,19 @@ def test_hip_calibration_dispatch_warms_both_decoders_without_weights(monkeypatc
     calibration = SimpleNamespace(load=lambda: records[-1] if records else None,
                                   save=lambda data: records.append(data) or tmp_path / "record.json")
 
-    def measure(device, *, say, grid, drop, fp32_shapes):
-        measured.append((grid, drop, fp32_shapes))
-        return {"keys": list(grid), "summary": "all sizes"}
+    def measure(device, grid, vae, card):
+        measured.append((grid, vae))
+        return {"cache_keys": {"tuner": {"key": 1}}, "summary": "all sizes", "ok": True}
 
     monkeypatch.setitem(sys.modules, "pixal3d", SimpleNamespace(calibration=calibration))
-    monkeypatch.setitem(sys.modules, "pixal3d.modules.sparse.conv", SimpleNamespace(tuning=SimpleNamespace(calibrate=measure)))
-    monkeypatch.setitem(entry.__globals__, "_query", lambda *_: pytest.fail("ROCm queried nvidia-smi"))
-    monkeypatch.setitem(entry.__globals__, "_triton", lambda _: {
-        "warmed": {"hi3d": {"error": "compile failed"} if failed_sampler else {"calls": 1}}})
+    monkeypatch.setitem(entry.__globals__, "_rocm_conv", measure)
+    monkeypatch.setitem(entry.__globals__, "_rocm_cached_step", lambda step: {**step(), "cache_files": {"a/b.hsaco": 1}})
+    monkeypatch.setitem(entry.__globals__, "_rocm_triton", lambda _: {"ok": not failed_sampler})
     assert entry(["--only", "spconv"]) == 0 and not measured
     assert entry(["--version", "3", "--only", "triton"]) == int(failed_sampler) and not measured
     assert entry(["--version", "3", "--only", "convolutions"]) == 0
-    grid, drop, fp32_shapes = measured[0]
-    assert (1024, 4096) in grid and (1056, 1056) in grid and drop is False
+    grid, fp32_shapes = measured[0]
+    assert (1024, 4096) in grid and (1056, 1056) in grid
     assert len(grid) == 23 and len(fp32_shapes) == 10 and (128, 40) in fp32_shapes
     assert records[-1]["complete"] == (not failed_sampler) and records[-1]["arch"] == AMD.arch
     assert "flex_gemm" in records[-1] and records[-1]["triton"] == records[0]["triton"]

@@ -67,6 +67,14 @@ Debian 12, Fedora 36, or later), NVIDIA's own driver 570 or newer, `git`, `curl`
 The first start downloads Spellcast3D's own Python into the folder and then goes on as on Windows.</br>
 Nothing else is installed into your system. Update with `tools/update.sh`.
 
+### AMD Radeon RX 9070 XT on WSL2
+
+Use the Linux launcher from the **rocm** branch of this fork. The five HIP wheels (about 37 MB)
+use the release tag `rocm-wheels-1`. Until the owner publishes those assets, installation requires
+the matching wheels in `code/whl-rocm/`. Follow the AMD section in the shipped artist instructions
+to set up GPU discovery before the first start. [Artist instructions](HOW%20TO%20USE%20-%20INSTRUCTIONS.txt)
+· [ROCm fork](https://github.com/visualizedigital/Spellcast3d/tree/rocm)
+
 ## Image generators
 
 Pick one per asset on the Images page, under *Model*:

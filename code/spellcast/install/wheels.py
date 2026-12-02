@@ -45,17 +45,37 @@ LINUX_PINS_FILE = Path(__file__).with_name("linux-wheels.json")
 PIXAL3D_LINUX = ("cumesh", "flex_gemm", "nvdiffrast", "nvdiffrec_render", "o_voxel", "pixal3d_kernels",
                  "sageattention", "flash_attn", "natten")
 
-# Built by code/release/wheels-rocm/<project>/build_<project>_rocm.sh for the pinned
-# gfx1201 torch ABI. These are local build artifacts, so a missing wheel has no download URL.
 ROCM_DIR = paths.CODE / "whl-rocm"
-ROCM_VERSIONS = {"cumesh": "0.0.1.post7+rocm", "flex_gemm": "0.0.1+rocm",
-                 "nvdiffrast": "0.4.0+spellcast3d.1.rocm", "nvdiffrec_render": "0.0.0+rocm",
-                 "o_voxel": "0.0.1+rocm"}
+ROCM_PINS_FILE = Path(__file__).with_name("rocm-wheels.json")
+ROCM_MANIFEST = json.loads(ROCM_PINS_FILE.read_text(encoding="utf-8"))
+ROCM_WHEELS = ROCM_MANIFEST["wheels"]
 
 
-def rocm_files() -> tuple[Path, ...]:
-    return tuple(ROCM_DIR / f"{project}-{version}-cp311-cp311-linux_x86_64.whl"
-                 for project, version in ROCM_VERSIONS.items())
+def rocm_files(projects: Iterable[str] | None = None) -> tuple[Path, ...]:
+    """Prefer a byte-identical local build. A mismatched local build is left for its developer."""
+    result = []
+    for project in ROCM_WHEELS if projects is None else projects:
+        pin = ROCM_WHEELS[project]
+        local = ROCM_DIR / pin["file"]
+        if local.is_file() and local.stat().st_size == pin["bytes"] and models.sha256_file(local) == pin["sha256"]:
+            result.append(local)
+        else:
+            result.append(LINUX_DIR / pin["file"])
+    return tuple(result)
+
+
+def fetch_rocm(projects: Iterable[str], log: Log, *, dry_run=False) -> tuple[Path, ...]:
+    projects = tuple(projects)
+    files = rocm_files(projects)
+    for project, path in zip(projects, files):
+        if path.parent == ROCM_DIR:
+            continue
+        pin = ROCM_WHEELS[project]
+        if dry_run:
+            log(f"  [dry-run] use {path.name} from the cache or download {pin['url']}")
+        else:
+            _fetch_pinned(path, pin["url"], pin["bytes"], pin["sha256"], log, trust_record=False)
+    return files
 
 
 def _linux_pins() -> dict[str, tuple[str, int, str]]:
@@ -111,14 +131,18 @@ def fetch(projects: Iterable[str], log: Log) -> None:
             raise OSError(f"this copy of Spellcast3D names no Linux build of {project} "
                           f"({paths.shown(LINUX_PINS_FILE)})")
         name, size, sha256 = LINUX[project]
-        path = file(project)
-        if project not in missing([project]):
-            if models.is_recorded(path, sha256) or models.sha256_file(path) == sha256:
-                models.record_verified(path, sha256)
-                continue
-            log(f"{name} in {paths.shown(LINUX_DIR)} is not the expected file (its SHA-256 differs): it is "
-                f"downloaded again.")
+        _fetch_pinned(file(project), url(project), size, sha256, log)
+
+
+def _fetch_pinned(path: Path, source: str, size: int, sha256: str, log: Log, *, trust_record=True) -> None:
+    if path.is_file() and path.stat().st_size == size:
+        if (trust_record and models.is_recorded(path, sha256)) or models.sha256_file(path) == sha256:
+            models.record_verified(path, sha256)
+            return
+        log(f"{path.name} in {paths.shown(LINUX_DIR)} is not the expected file (its SHA-256 differs): it is "
+            f"downloaded again.")
+        if trust_record:
             path.unlink()
-        log(f"Downloading {name} ({max(1, round(size / 1e6))} MB) from GitHub ...")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        models.download_file(url(project), path, size, sha256, log)
+    log(f"Downloading {path.name} ({max(1, round(size / 1e6))} MB) from GitHub ...")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    models.download_file(source, path, size, sha256, log)

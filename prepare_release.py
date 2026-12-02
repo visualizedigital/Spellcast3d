@@ -166,7 +166,8 @@ RELEASE_MUST_HAVE = (
 # ... and its system's own: its scripts, and for Windows the portable tools (a Linux release downloads its Python at
 # the first start and uses the system's git).
 SYSTEM_MUST_HAVE = {"windows": (*layout.SCRIPTS["windows"], "tools/python/python.exe", "tools/git/cmd/git.exe"),
-                    "linux": layout.SCRIPTS["linux"]}
+                    "linux": (*layout.SCRIPTS["linux"], "code/spellcast/install/rocm-wheels.json",
+                              "code/spellcast/install/pixal3d-models.json", "code/spellcast/install/rocm_wheel.py")}
 # A release's text files: Windows' are checked out with CRLF, Linux' as committed (LF); each keeps that setting in
 # its own .git config, so that git sees no file as edited whatever the user's own Git config says.
 AUTOCRLF = {"windows": "true", "linux": "false"}
@@ -1484,7 +1485,7 @@ def license_copy_differs(root: Path) -> bool:
 
 def undecided_root_entries(files: Iterable[str]) -> list[str]:
     """The root's entries among these repo-relative files that layout.py neither shows to an artist nor leaves out."""
-    decided = {*layout.SHOWN, *(entry for entry in RELEASE_LEAVES_OUT if "/" not in entry)}
+    decided = {*layout.SHOWN, *(entry.rstrip("/") for entry in RELEASE_LEAVES_OUT if "/" not in entry.rstrip("/"))}
     return sorted({path.split("/", 1)[0] for path in files} - decided)
 
 

@@ -1,0 +1,37 @@
+{
+  "arch": "gfx1201",
+  "torch": "2.11.0+rocm7.13.0a20260425",
+  "cxx11_abi": true,
+  "wheels": {
+    "cumesh": {
+      "file": "cumesh-0.0.1.post7+rocm-cp311-cp311-linux_x86_64.whl",
+      "bytes": 14735831,
+      "sha256": "87cd1daff51ec226341ff91516af0257501b1e7e076cc920cac7f754b092a789",
+      "url": "https://github.com/visualizedigital/Spellcast3d/releases/download/rocm-wheels-1/cumesh-0.0.1.post7%2Brocm-cp311-cp311-linux_x86_64.whl"
+    },
+    "flex_gemm": {
+      "file": "flex_gemm-0.0.1+rocm-cp311-cp311-linux_x86_64.whl",
+      "bytes": 186676,
+      "sha256": "f65fc25e6bb461530528e0118dee8606fc7e66ac44090fb3f33a3c0fa135ad5b",
+      "url": "https://github.com/visualizedigital/Spellcast3d/releases/download/rocm-wheels-1/flex_gemm-0.0.1%2Brocm-cp311-cp311-linux_x86_64.whl"
+    },
+    "nvdiffrast": {
+      "file": "nvdiffrast-0.4.0+spellcast3d.1.rocm-cp311-cp311-linux_x86_64.whl",
+      "bytes": 346741,
+      "sha256": "a2d0e3980e94352f886870c8f7b66606ae5dc9f6fadf4d120514d2745ad0547f",
+      "url": "https://github.com/visualizedigital/Spellcast3d/releases/download/rocm-wheels-1/nvdiffrast-0.4.0%2Bspellcast3d.1.rocm-cp311-cp311-linux_x86_64.whl"
+    },
+    "nvdiffrec_render": {
+      "file": "nvdiffrec_render-0.0.0+rocm-cp311-cp311-linux_x86_64.whl",
+      "bytes": 4095963,
+      "sha256": "cdc6f118a6abea3db236424d9b67f0b3bbf7c14feeb784c4dc81e1538fc4bdcf",
+      "url": "https://github.com/visualizedigital/Spellcast3d/releases/download/rocm-wheels-1/nvdiffrec_render-0.0.0%2Brocm-cp311-cp311-linux_x86_64.whl"
+    },
+    "o_voxel": {
+      "file": "o_voxel-0.0.1+rocm-cp311-cp311-linux_x86_64.whl",
+      "bytes": 17915404,
+      "sha256": "f99062f145d4dc022bc7c431d6aaf9364c7de559de16777a804bec113ba73d59",
+      "url": "https://github.com/visualizedigital/Spellcast3d/releases/download/rocm-wheels-1/o_voxel-0.0.1%2Brocm-cp311-cp311-linux_x86_64.whl"
+    }
+  }
+}

@@ -18,7 +18,7 @@ from typing import NamedTuple
 
 from .. import certs, config, forge_config, gpu, paths
 from ..forge_config import forge_version_uid
-from . import layout, models, progress, sdcpp, state, submodules, venvs
+from . import layout, models, pixal_models, progress, sdcpp, state, submodules, venvs
 from . import wheels as prebuilt
 from .runner import Ctx, InstallError
 
@@ -241,6 +241,20 @@ def fetch_wheels(ctx: Ctx, projects: tuple[str, ...], title: str) -> None:
         raise _download_error(e, f"Downloading a package of {title} failed ({e}). Check your internet connection "
                                  f"and that the drive has enough free space, then start Spellcast3D again: finished "
                                  f"downloads are kept. {LOG_HINT}") from e
+
+
+def hip_wheels(ctx: Ctx, component, projects) -> tuple[Path, ...]:
+    card = _card()
+    arch = card.arch if card else ""
+    if arch != prebuilt.ROCM_MANIFEST["arch"]:
+        raise InstallError(f"The pinned HIP wheels require {prebuilt.ROCM_MANIFEST['arch']}, found {arch!r}.")
+    try:
+        files = prebuilt.fetch_rocm(projects, ctx.out.line, dry_run=ctx.dry_run)
+    except OSError as exc:
+        raise _download_error(exc, f"Could not obtain the pinned HIP wheel: {exc}") from exc
+    ctx.run([component._python(), str(INSTALL_DIR / "rocm_wheel.py"), arch, *map(str, files)],
+            cwd=paths.CODE, env=ctx.env(component.id), fail="The HIP wheel target or its Python / PyTorch ABI does not match.")
+    return files
 
 
 def _download_error(e: OSError, words: str) -> InstallError:
@@ -842,6 +856,38 @@ def _uuid_key(text: object) -> str:
     return key[4:] if key.startswith("gpu-") else key
 
 
+def _rocm_cache_ready(record: dict) -> bool:
+    """Verify the warm-up results, exact Triton specializations and measured flex_gemm tiles."""
+    switches = {key: os.environ.get(key, "").strip().lower()
+                for key in ("PIXAL3D_INT8", "PIXAL3D_FUSED", "PIXAL3D_HI3D_INT8_ATTN")}
+    if record.get("complete") is not True or record.get("switches") != switches:
+        return False
+    root = paths.venv_dir(paths.PIXAL3D) / "triton-cache"
+    try:
+        triton, conv = record["triton"], record["flex_gemm"]
+        stages = {"int8_layers", "fused", "codes", "rope", "hi3d_int8", "hi3d_fused", "hi3d_attention", "hi3d_voxelize"}
+        enabled = stages - set(triton["disabled"])
+        if (not enabled or set(triton["warmed"]) != enabled or set(triton["checks"]) != enabled or
+                any(triton["checks"][s] is not True or triton["warmed"][s]["calls"] <= 0 for s in enabled)):
+            return False
+        for section in (triton, conv):
+            files = section["cache_files"]
+            if section["ok"] is not True or not any(key.endswith(".hsaco") for key in files):
+                return False
+            for key, size in files.items():
+                rel = Path(key)
+                if rel.is_absolute() or len(rel.parts) != 2 or ".." in rel.parts or size <= 0:
+                    return False
+                if (root / rel).stat().st_size != size:
+                    return False
+        cache = json.loads((paths.PIXAL3D_DIR / "autotune_cache.json").read_text())[record["card"]]
+        return bool(conv["cache_keys"]) and all(
+            entries and all(cache[name].get(key) == value for key, value in entries.items())
+            for name, entries in conv["cache_keys"].items())
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 def pixal3d_calibration_work(gpu_info: gpu.GpuInfo | None = None,
                              cards: tuple[gpu.GpuInfo, ...] | None = None) -> str | None:
     """Why Pixal3D is still to be calibrated on this PC's graphics card, or None: never on a card it does not support,
@@ -863,17 +909,10 @@ def pixal3d_calibration_work(gpu_info: gpu.GpuInfo | None = None,
     if not isinstance(record, dict) or record.get("version") != PIXAL3D_CALIBRATION:
         return "it is calibrated once more for this PC's graphics card (a new version of the calibration)"
     if info.amd:
-        # rocminfo and torch can spell the card name or UUID differently. The kernels belong to
-        # the gfx target and torch build. A failed warm-up tunes on demand until explicitly retried.
-        if (record.get("arch") == info.arch and "flex_gemm" in record and "triton" in record
-                and record.get("torch") == ROCM.torch[0].partition("==")[2]):
-            if record.get("complete") and not (
-                (paths.PIXAL3D_DIR / "autotune_cache.json").is_file()
-                and next((paths.venv_dir(paths.PIXAL3D) / "triton-cache").glob("*/*.hsaco"), None)
-            ):
-                return "its ROCm kernel cache needs to be rebuilt"
-            return None
-        return "its sampler and decoder kernels are warmed for this ROCm graphics card"
+        if (record.get("arch") != info.arch or record.get("torch") != ROCM.torch[0].partition("==")[2]
+                or not _rocm_cache_ready(record)):
+            return "its incomplete ROCm kernel calibration needs to be rebuilt"
+        return None
     here = cards if cards is not None else (_cards() or (info,))
     recorded = _uuid_key(record.get("card_uuid"))
     if recorded and any(getattr(c, "uuid", "") for c in here):
@@ -1177,7 +1216,8 @@ class Pixal3D(Component):
         build = torch_build()
         wheel_pins = {}
         if build is ROCM:
-            wheel_pins["wheels"] = " ".join(f"{p.name}={wheel_sha256(p)}" for p in prebuilt.rocm_files())
+            wheel_pins["wheels"] = state.file_sha256(prebuilt.ROCM_PINS_FILE)
+            wheel_pins["model_pins"] = state.file_sha256(pixal_models.MANIFEST)
         elif os.name != "nt":
             wheel_pins["wheels"] = " ".join(map(prebuilt.pin, prebuilt.PIXAL3D_LINUX))
         return {"source": pixal3d_install_inputs(),
@@ -1191,6 +1231,8 @@ class Pixal3D(Component):
 
     def missing_files(self) -> list[str]:
         """The AI models Pixal3D's install.py downloads and the app loads at start (offline)."""
+        if torch_build() is ROCM and not pixal_models.verified(PIXAL3D_MODELS):
+            return ["Pixal3D model pins"]
         return self._missing_in(PIXAL3D_MODELS)
 
     @staticmethod
@@ -1275,12 +1317,7 @@ class Pixal3D(Component):
             self._download_models(ctx, "--no-pillow-simd", until=0.94, constraints=constraints)
         else:
             self._packages_elsewhere(ctx, constraints)
-            if build is not ROCM or self.missing_files():
-                self._download_models(ctx, "--models-only", until=0.94)
-            else:
-                ctx.out.line("Using the Pixal3D models already in the models folder.")
-                ctx.run([self._python(), "-c", "import install; raise SystemExit(0 if install.verify_installation() else 1)"],
-                        cwd=paths.PIXAL3D_DIR, env=ctx.env(self.id, _pixal3d_models_env()), fail=_broken(self.title))
+            self._download_models(ctx, "--models-only", until=0.94)
         self._make_copies(ctx, until=0.96)
         ctx.step("Checking the installation", until=0.97)
         ctx.pip(self.id, "--no-deps", *PIXAL3D_GRADIO, fail=_download_failed(self.title))
@@ -1361,7 +1398,7 @@ class Pixal3D(Component):
         """Weights the artist already has in their own HuggingFace cache (same drive): linked, not downloaded."""
         if ctx.dry_run:
             return
-        missing = set(self.missing_files())
+        missing = set(self._missing_in(PIXAL3D_MODELS))
         for name, repo_id, files in _hf_repos():
             if name in missing:
                 models.link_from_hf_cache(PIXAL3D_MODELS / "hub", repo_id, files, ctx.out.line)
@@ -1405,12 +1442,7 @@ class Pixal3D(Component):
         # --no-deps, as install.py: MoGe's metadata asks for torch and a source build of FlexGEMM
         ctx.pip(self.id, "--no-deps", moge, fail=_download_failed(self.title))
         if torch_build() is ROCM:
-            files = prebuilt.rocm_files()
-            for path in files:
-                if not path.is_file():
-                    project = path.name.partition("-")[0]
-                    raise InstallError(f"Missing {_root_rel(path)}. Build it with "
-                                       f"code/release/wheels-rocm/{project}/build_{project}_rocm.sh.")
+            files = hip_wheels(ctx, self, tuple(prebuilt.ROCM_WHEELS))
         else:
             fetch_wheels(ctx, prebuilt.PIXAL3D_LINUX, self.title)
             files = tuple(prebuilt.file(p) for p in prebuilt.PIXAL3D_LINUX)
@@ -1456,7 +1488,7 @@ class Pixal3D(Component):
         # Cast on the CPU: with the card hidden the process takes none of its memory (the card's precision profile,
         # which decides the copies' dtypes, is told through PIXAL3D_CARD_SM). Offline: nothing is downloaded.
         env = {**_pixal3d_models_env(), **gpu.pixal3d_card_env(_card()), "HF_HUB_OFFLINE": "1",
-               "CUDA_VISIBLE_DEVICES": "-1"}
+               "CUDA_VISIBLE_DEVICES": "-1", **({"HIP_VISIBLE_DEVICES": "-1"} if torch_build() is ROCM else {})}
         try:
             ctx.run([self._python(), "-m", models.PIXAL3D_COPIES_MODULE, str(folder)], cwd=paths.PIXAL3D_DIR,
                     env=ctx.env(self.id, env), fail="the copies were not all made")
@@ -1783,7 +1815,7 @@ class _RetopoTool(_PinnedModels):
 
     def _wheel_plan(self) -> tuple[tuple[str, ...], tuple[Path, ...]]:
         if torch_build() is ROCM:
-            local = [p for p in prebuilt.rocm_files() if p.name.split("-")[0] in self.rocm_wheels]
+            local = prebuilt.rocm_files(self.rocm_wheels)
             return self.rocm_downloads, (*local, *(prebuilt.file(n) for n in self.rocm_downloads))
         return (() if os.name == "nt" else self.wheel_projects), self.wheels
 
@@ -1795,10 +1827,15 @@ class _RetopoTool(_PinnedModels):
     def inputs(self) -> dict[str, str]:
         files = self.requirement_files()
         build = torch_build()
-        downloads, wheels = self._wheel_plan()
         extras = build.pixal_extras if build is ROCM else self.torch_extras
-        pins = [prebuilt.pin(n) for n in downloads]
-        pins.extend(f"{w.name}={wheel_sha256(w)}" for w in wheels if os.name == "nt" or w.parent == prebuilt.ROCM_DIR)
+        if build is ROCM:
+            pins = [prebuilt.pin(n) for n in self.rocm_downloads]
+            pins.extend(prebuilt.ROCM_WHEELS[n]["sha256"] for n in self.rocm_wheels)
+        else:
+            downloads, wheels = self._wheel_plan()
+            pins = [prebuilt.pin(n) for n in downloads]
+            if os.name == "nt":
+                pins.extend(f"{w.name}={wheel_sha256(w)}" for w in wheels)
         return {"source": state.source_version(self.submodule, self.source_files),
                 "torch": " ".join(build.torch + extras + build.over),
                 **{key: state.file_sha256(path) for key, path in files.items()
@@ -1816,15 +1853,13 @@ class _RetopoTool(_PinnedModels):
         fetch_wheels(ctx, downloads, self.title)
         if any(w.parent == PIXAL3D_WHL for w in wheels):
             checkout_submodule(ctx, paths.PIXAL3D_DIR, "install.py", "Pixal3D")     # for its prebuilt wheels
+        if torch_build() is ROCM:
+            # HIP wheels are fetched and checked with the newly installed torch in _pip_packages.
+            wheels = tuple(prebuilt.file(n) for n in downloads)
         lacking = [p for p in (self.requirement_files()["requirements"], *wheels) if not p.is_file()]
         missing = [_root_rel(p) for p in lacking]
         if missing and not ctx.dry_run:
             are = "is" if len(missing) == 1 else "are"
-            hip_missing = [p for p in lacking if p.parent == prebuilt.ROCM_DIR]
-            if hip_missing:
-                project = hip_missing[0].name.split("-")[0]
-                raise InstallError(f"Missing {hip_missing[0].name}. Build it with "
-                                   f"code/release/wheels-rocm/{project}/build_{project}_rocm.sh.")
             if set(lacking) <= {prebuilt.file(project) for project in prebuilt.PIXAL3D_DOWNLOADS}:
                 raise InstallError(f"{', '.join(missing)} {are} missing: Pixal3D's installation downloads "
                                    f"{'it' if len(missing) == 1 else 'them'}, and it has not finished. {self.title} "
@@ -1870,7 +1905,10 @@ class _RetopoTool(_PinnedModels):
         # Ours (code/whl) and Pixal3D's (code/pixal3d/whl) alike: a rebuilt wheel keeps its version number (e.g.
         # new GPU kernels), and pip skips a wheel whose version is installed, so it must be told to replace it. The
         # sharing step after this links the files back to another venv's when they are the same.
-        _, wheels = self._wheel_plan()
+        if torch_build() is ROCM:
+            wheels = (*hip_wheels(ctx, self, self.rocm_wheels), *(prebuilt.file(n) for n in self.rocm_downloads))
+        else:
+            _, wheels = self._wheel_plan()
         if wheels:
             ctx.pip(self.id, "--no-deps", "--force-reinstall", *(str(w) for w in wheels),
                     fail=_download_failed(self.title))

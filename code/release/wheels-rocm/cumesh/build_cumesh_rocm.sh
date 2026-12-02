@@ -64,9 +64,6 @@ echo "building $WHEEL for $PYTORCH_ROCM_ARCH (log: $WORK/build.log)"
 [ -f "$WORK/wheel/$WHEEL" ] || { echo "expected $WHEEL, got: $(ls "$WORK/wheel")" >&2; exit 1; }
 
 # what was built: the GPU code objects inside each extension
-rm -rf "$WORK/check" && "$PYTHON" -m zipfile -e "$WORK/wheel/$WHEEL" "$WORK/check"
-find "$WORK/check" -name '*.so' | sort | while read -r so; do
-    echo "${so#"$WORK/check/"}: $(grep -aoE 'amdgcn-amd-amdhsa--gfx[0-9a-z]+' "$so" | sort -u | tr '\n' ' ')"
-done
+"$PYTHON" "$(dirname "$PATCH")/../../../spellcast/install/rocm_wheel.py" "$PYTORCH_ROCM_ARCH" "$WORK/wheel/$WHEEL"
 mv "$WORK/wheel/$WHEEL" "$OUT/"
 echo "$OUT/$WHEEL  sha256 $(sha256sum "$OUT/$WHEEL" | cut -d' ' -f1)  built in $SECONDS s"

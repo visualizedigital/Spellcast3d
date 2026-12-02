@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import IO, Any, Callable
 
 from . import gpu, paths
-from .install import models
+from .install import components, models, pixal_models
 from .installer_bg import INSTALL_LOCK, BackgroundInstall, lock_held
 from .procman import ToolError, hub_has_console, kill_tree, spawn_flags, spawn_in_job
 
@@ -67,6 +67,8 @@ def hf_cache(models_root: Path = paths.MODELS) -> Path:
 
 def revision(models_root: Path = paths.MODELS) -> str:
     """The commit whose multi-view files Pixal3D loads: its cache's refs/main, else the pinned one."""
+    if components.torch_build() is components.ROCM:
+        return pixal_models.PINS["hf"][REPO]
     try:
         commit = (models.hf_repo_folder(hf_cache(models_root), REPO) / "refs" / "main").read_text(
             encoding="utf-8").strip()
@@ -77,6 +79,8 @@ def revision(models_root: Path = paths.MODELS) -> str:
 
 def available(models_root: Path = paths.MODELS) -> bool:
     """Every multi-view file is in the snapshot Pixal3D loads (refs/main), and none is empty."""
+    if components.torch_build() is components.ROCM:
+        return pixal_models.verified(hf_cache(models_root).parent, mv=True)
     snapshot = models.hf_snapshot(hf_cache(models_root), REPO)
     return snapshot is not None and all(_size(snapshot / rel) for rel in FILES)
 
@@ -221,6 +225,7 @@ class BackgroundDownload:
         card = await asyncio.to_thread(self.card)
         env = paths.clean_env(paths.PIXAL3D, {"HF_HOME": str(hf_cache(self.models_root).parent),
                                               "HF_HUB_OFFLINE": "1", "CUDA_VISIBLE_DEVICES": "-1",
+                                              **({"HIP_VISIBLE_DEVICES": "-1"} if card and card.amd else {}),
                                               **gpu.pixal3d_card_env(card)})
         flags = spawn_flags(hub_has_console())
         try:
@@ -254,6 +259,8 @@ class BackgroundDownload:
         cache = hf_cache(self.models_root)
         argv = [str(self.python), str(self.script), "--cache-dir", str(cache), "--revision", revision(self.models_root),
                 "--resume-over-https", str(RESUME_OVER_HTTPS_BYTES), *FILES]
+        if components.torch_build() is components.ROCM:
+            argv = [str(self.python), "-m", "spellcast.install.pixal_models", str(cache.parent), "--mv"]
         # Every HuggingFace file (the Xet cache, a token) stays in models/pixal3d, none in the artist's profile.
         env = paths.clean_env(paths.PIXAL3D, {"HF_HOME": str(cache.parent), "HF_HUB_DOWNLOAD_TIMEOUT": "60",
                                               "HF_HUB_DISABLE_PROGRESS_BARS": "1",

@@ -25,7 +25,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 PIXAL3D_MIN_CC = 6.1
@@ -52,6 +52,9 @@ class GpuInfo:
     vendor: str = "nvidia"      # "nvidia" (nvidia-smi) or "amd" (rocminfo, ROCm port: PORTING-ROCM.md)
     arch: str = ""              # AMD only: the gfx target, e.g. "gfx1201"
 
+    # Display indices span both vendors; HIP uses the ordinal in its own runtime.
+    hip_index: int | None = None
+
     @property
     def amd(self) -> bool:
         return self.vendor == "amd"
@@ -70,6 +73,8 @@ class GpuInfo:
 
     def to_dict(self) -> dict:
         d = asdict(self)
+        if not self.amd:
+            del d["hip_index"]
         d["sm"] = None if self.amd else self.sm
         return d
 
@@ -146,8 +151,11 @@ def query_amd_gpus(timeout: float = 10.0) -> list[GpuInfo]:
 
 
 def query_gpus(timeout: float = 10.0) -> list[GpuInfo]:
-    """All NVIDIA GPUs; without any, the AMD GPUs ROCm sees (query_amd_gpus); [] when there are neither."""
-    return _query_nvidia(timeout) or query_amd_gpus(timeout)
+    """Preserve nvidia-smi indices and append Linux ROCm agents after the last NVIDIA index."""
+    nvidia = _query_nvidia(timeout)
+    offset = max((card.index for card in nvidia), default=-1) + 1
+    amd = query_amd_gpus(timeout) if os.name != "nt" else []
+    return nvidia + [replace(card, index=offset + card.index, hip_index=card.index) for card in amd]
 
 
 def _query_nvidia(timeout: float = 10.0) -> list[GpuInfo]:
@@ -192,6 +200,8 @@ HANDED_DOWN = "SPELLCAST_GRAPHICS_CARD"
 def _handed_down() -> str:
     """The card the program that started this one picked ("" when none did)."""
     handed = os.environ.get(HANDED_DOWN, "").strip()
+    if handed.startswith("amd:") and handed[4:] == os.environ.get("HIP_VISIBLE_DEVICES"):
+        return handed
     return handed if handed and handed == os.environ.get("CUDA_VISIBLE_DEVICES", "").strip() else ""
 
 
@@ -201,10 +211,14 @@ def own_devices() -> str:
 
 
 def wanted_card() -> str:
-    """Which of a PC's cards is asked for: the one handed down by the program that started this one, else the first
-    the artist's own CUDA_VISIBLE_DEVICES names (the tools' cuda:0; an nvidia-smi number or a card's UUID), else
-    spellcast3d-config.ini's graphics_card (AUTO or a number)."""
-    own = _handed_down() or own_devices()
+    """Honor a parent process's choice, then the artist's visible devices, then graphics_card in the config."""
+    handed = _handed_down()
+    if handed:
+        return handed
+    hip = os.environ.get("HIP_VISIBLE_DEVICES", "").strip()
+    if hip:
+        return "amd:" + hip.split(",")[0].strip()
+    own = own_devices()
     if own:
         return own.split(",")[0].strip()
     from . import config    # (it imports the installer's model lists: only when a card is asked for)
@@ -215,38 +229,46 @@ def wanted_card() -> str:
 def _rank(card: GpuInfo) -> tuple[bool, bool, bool, int, float]:
     """AUTO's order among a PC's cards, the best last: one the tools support at all; one with the video memory
     Spellcast3D is made for; an RTX before a GTX 10xx; then the most video memory, then the newer card."""
-    return (card.compute_cap >= MIN_CC, card.vram_total_mb >= MADE_FOR_VRAM_MB, card.compute_cap >= RTX_FROM_CC,
+    return (pixal3d_supported(card)[0], card.vram_total_mb >= MADE_FOR_VRAM_MB, card.compute_cap >= RTX_FROM_CC,
             card.vram_total_mb, card.compute_cap)
 
 
 def pick(gpus: list[GpuInfo], wanted: str = AUTO) -> GpuInfo | None:
-    """The card the tools use among a PC's: the one `wanted` names (nvidia-smi's number, or a UUID as CUDA takes
-    it: any case, or its beginning) when it is there, else the best by _rank - the first of equals, so a PC with one
-    card, or with twins, keeps card 0."""
+    """Pick a display index, UUID prefix or AMD device ordinal. AUTO keeps the first of equally ranked cards."""
     asked = wanted.strip().lower()
     for card in gpus:
+        if asked.startswith("amd:") and card.amd:
+            ident = asked[4:]
+            if ident == _hip_device(card) or (ident.startswith("gpu-") and card.uuid.lower().startswith(ident)):
+                return card
         if asked == str(card.index) or (asked.startswith("gpu-") and card.uuid.lower().startswith(asked)):
             return card
     return max(gpus, key=_rank, default=None)
 
 
-# The card picked for this process, once nvidia-smi has answered: (what tells it among the PC's cards, whether the PC
-# has several). Decided ONCE and kept: the card a tool was started on, the page's card, the adapters' and the
+# The card picked for this process and whether the PC has several. Decided once and kept:
+# the card a tool was started on, the page's card, the adapters' and the
 # installer's memory rules must be one card, whatever the config file says later (the page then asks for a new
 # start: server.ConfigWatch).
-_decided: tuple[str, bool] | None = None
+_decided: tuple[GpuInfo, bool] | None = None
+
+
+def _hip_device(card: GpuInfo) -> str:
+    return str(card.hip_index if card.hip_index is not None else card.index)
 
 
 def _identity(card: GpuInfo) -> str:
+    if card.amd:
+        return f"amd:{_hip_device(card)}:{card.uuid}"
     return card.uuid or f"#{card.index}"
 
 
-def _decide(gpus: list[GpuInfo]) -> tuple[str, bool] | None:
+def _decide(gpus: list[GpuInfo]) -> tuple[GpuInfo, bool] | None:
     global _decided
     if _decided is None and gpus:
         card = pick(gpus, wanted_card())
         assert card is not None
-        _decided = (_identity(card), len(gpus) > 1)
+        _decided = (card, len(gpus) > 1)
     return _decided
 
 
@@ -255,19 +277,22 @@ def primary_gpu() -> GpuInfo | None:
     tools that card alone). None: no card answers, or the picked one is gone."""
     gpus = query_gpus()
     decided = _decide(gpus)
-    return next((card for card in gpus if decided is not None and _identity(card) == decided[0]), None)
+    return next((card for card in gpus if decided is not None and _identity(card) == _identity(decided[0])), None)
 
 
 def tools_env() -> dict[str, str]:
-    """What tells a tool's process which card to use, for its environment: nothing on a PC with one card. With
-    several, CUDA is shown the picked card alone, by its UUID - CUDA numbers cards by speed, nvidia-smi by slot, so
-    a number would not do. An artist's own CUDA_VISIBLE_DEVICES stands, read in nvidia-smi's order."""
+    """Bind children to the selected CUDA UUID or HIP ordinal. Preserve the artist's own visibility settings."""
+    decided = _decided or _decide(query_gpus())
+    if decided and decided[0].amd and decided[1]:
+        device = _hip_device(decided[0])
+        if os.environ.get("HIP_VISIBLE_DEVICES") and not _handed_down():
+            return {}  # Preserve the artist's explicit HIP device list and order.
+        return {"HIP_VISIBLE_DEVICES": device, HANDED_DOWN: f"amd:{device}"}
     if own_devices():
         return {"CUDA_DEVICE_ORDER": "PCI_BUS_ID"}
-    decided = _decided or _decide(query_gpus())
-    if decided is None or not decided[1] or decided[0].startswith("#"):
+    if decided is None or not decided[1] or not decided[0].uuid:
         return {}
-    return {"CUDA_VISIBLE_DEVICES": decided[0], HANDED_DOWN: decided[0]}
+    return {"CUDA_VISIBLE_DEVICES": decided[0].uuid, HANDED_DOWN: decided[0].uuid}
 
 
 def pixal3d_supported(gpu: GpuInfo | None) -> tuple[bool, str]:
@@ -276,7 +301,7 @@ def pixal3d_supported(gpu: GpuInfo | None) -> tuple[bool, str]:
     if gpu.amd:
         if os.name != "nt" and gpu.arch == "gfx1201":
             return True, ""
-        return False, f"The local Pixal3D HIP wheels are built for gfx1201 on Linux ({gpu.name}, {gpu.arch})."
+        return False, f"The Pixal3D HIP wheels are built for gfx1201 on Linux ({gpu.name}, {gpu.arch})."
     if gpu.compute_cap < PIXAL3D_MIN_CC:
         return False, (f"{gpu.name} ({gpu.sm}) is not supported by Pixal3D: it needs a "
                        f"GTX 1060 or newer (compute capability 6.1+).")
