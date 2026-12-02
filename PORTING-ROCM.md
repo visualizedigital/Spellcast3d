@@ -12,7 +12,7 @@ a game project. Spellcast3D is AGPL; the port is public on branch `rocm` of thre
 `.gitmodules` points `code/pixal3d` and `code/hi3d` at those forks' `rocm` branches. The test pictures in
 `rocm-tests/` are credited in `rocm-tests/ATTRIBUTION.md`.
 
-Reviewed: 2026-12-01
+Reviewed: 2026-12-01 (evening)
 
 ## Platform recipe (proven)
 
@@ -53,20 +53,25 @@ capability thinks it is an RTX 50xx. Every such check needs a ROCm branch (`torc
       (`rocm-tests/heavy-pixal3d-views.png`, checked with `rocm-tests/tools/inspect_glb.py`)
 - [x] Through the app's own launcher (`pixal3d_server.py`, staged engine) at High (1536): **102 s**, 301k faces,
       98% main body (`rocm-tests/tools/run_pixal3d_batch.py`, renders `rocm-tests/heavy-1536-*.png`)
-- [ ] Pixal3D's `verify_installation()` still demands flash_attn and natten: make it ROCm-aware
-- [ ] int8 Triton GEMMs fail to compile on gfx1201 (`[INT8] ... CompilationError`); falls back to bf16. Speed only
-- [ ] Installer must also: pin `PIXAL3D_GRADIO` + `spaces` + `hf-xet` (the launcher needs gradio's `Server`), and
+- [x] Pixal3D's `verify_installation()` is ROCm-aware (no flash_attn/natten on HIP) (2026-12-01, worker A)
+- [x] int8 Triton GEMMs on gfx1201 (`rint` -> `nearbyint`, 2026-12-01)
+- [x] Installer also pins `PIXAL3D_GRADIO` + `spaces` + `hf-xet` (the launcher needs gradio's `Server`), and
       know that Linux is case-sensitive: install.py writes `code/pixal3d/models`, the app reads `MODELS` (both now link
       to `models/pixal3d`)
-- [ ] Calibration (`python -m pixal3d.calibrate`) on the rocm profile, or skip it there
+- [x] Calibration on the ROCm profile: tunes fp16 + fp32 flex_gemm tiles and Hi3D's fused/int8 sampler kernels at
+      install time (2.5 min + 23 s, 773 MiB peak); a fresh process reused all 149 bunker keys, 0 new compiles
 
 ### Phase 2 — the hub drives it
 
 - [x] `code/spellcast/gpu.py`: AMD cards through `rocminfo` (capability in torch's numbering, gfx1201 = 12.0;
       no used-memory figure under WSL). `code/venvs/hub` built; `test_graphics_card.py` + `test_linux.py` pass
-- [ ] Installer: a ROCm torch build in `components.torch_build`, local `code/whl-rocm` wheels instead of
+- [x] Installer: a ROCm torch build in `components.torch_build`, local `code/whl-rocm` wheels instead of
       `linux-wheels.json` downloads, skip `cuda_over`
-- [ ] Hub starts, Pixal3D stage works from the page
+- [x] Hub starts, props work from its API (2026-12-01, fresh scratch install, 0 model downloads, 56 tests pass):
+      bunker Pixal3D 151 s, Hi3D 1,109 s (that Hi3D time predates the calibration fix above). Report:
+      `rocm-tests/reports/phase2.md`
+- [ ] Measure a fresh install's first Hi3D prop after the calibration fix (expected near the warm 200-600 s)
+- [ ] Click through the hub page by hand once (the test drove its HTTP API)
 
 ### Phase 3 — images and texturing
 
@@ -89,7 +94,7 @@ each behind a backend switch. Validate each swapped layer against a dense `conv3
 - [x] Hi3D speed: the first run's 1,087 s was **one-off Triton tuning + compile** (50 autotunes, 5-18 s each on
       AMD). Warm rerun **227 s**, decodes 1.3 / 4.4 / 10.4 s, 0 autotunes (`flex_gemm`'s `autotune_cache.json` and
       `~/.triton/cache` persist). The neighbour map is not the cost (2-7 ms/call: `rocm-tests/tools/hi3d_conv_bench.py`)
-- [ ] Pay the tuning at install time on AMD (Spellcast's calibration step), so an artist's first prop is not 18 min
+- [x] Pay the tuning at install time on AMD (Spellcast's calibration step), so an artist's first prop is not 18 min
 - [ ] **LATO.2**: a `flex_gemm` backend beside `lato2/modules/sparse/conv/conv_spconv.py` (model it on Pixal3D's
       `conv_flex_gemm.py`)
 - [ ] **TriFlow**: the same in `third_party/TRELLIS` and `third_party/Direct3D-S2`; its ADPNCL licence needs a dated
@@ -113,12 +118,14 @@ driver. Results: `rocm-tests/parity/` (`parity.json`, a two-row render per prop)
 - **Speed, per prop:** Pixal3D 1536 2-5x slower (heavy drone 102 vs 47 s, barn 324 vs 63 s); Hi3D 2.6-6x slower
   (227 vs 87 s drone; buildings 941-1,367 vs 216-232 s). Hi3D's buildings need 19-21 GB on the 4090, more than
   the 9070 XT's 16 GB, so their decodes spill into shared memory (barn pass 3: 492 s) and the desktop lags
-- [ ] Find why AMD's Pixal3D meshes have more loose fragments. Lead (from the logs): the barn's inner-shell
-      cleanup removed 1,384,208 of 3.04M faces (46%) on AMD; NVIDIA removed 12,394 and kept an 896k-face hollow
-      "that opens to the outside" (hard 70% ray-escape threshold, `launchers/pixal3d_server.py` / `pixal3d_guard.py`).
-      Silos removed 38 vs 39%, so not the whole story. Experiment: save one barn's decoded mesh before remesh and
-      replay only geometry post-processing on both machines; count face-bearing pieces per step. The archived AMD
-      barn also predates the int8 fix, so rerun it first
+- [x] Loose fragments explained (2026-12-01, `rocm-tests/reports/fragments.md`): the launcher's **joined inner-shell
+      cut** shatters one component (barn 28,171 pieces after the cut, silos 16,341); simplify/cleanup leave barn 185, silos
+      53 (NVIDIA 2 / 10). Deterministic on AMD. CuMesh's ray-triangle test has a false-hit bug (shared with upstream),
+      but correcting it flips no keep/cut decision and makes the barn worse (357), so the wheel stays as shipped.
+      Shapes still match NVIDIA (0.19-0.21% of the diagonal). Instrumentation: `PIXAL3D_*` capture env in the launcher,
+      `rocm-tests/tools/frag_*`
+- [ ] User decision: an opt-in "preserve joined interior walls" option (barn 185 -> 2, silos 53 -> 3 pieces, but the
+      silos keep 42% more surface than NVIDIA's). Not built
 - [x] Speed fixes (2026-12-01): Hi3D's fused kernels were off on AMD (their check failed on one cancelling element
       of 78,144; `rint` missing from Triton's AMD libdevice): fixed. Pixal3D's int8 GEMMs failed to compile (`rint`):
       fixed, Hi3D's weights 3.5 -> 2.1 GB on the card. Drone Hi3D 227 -> 200 s; **barn Hi3D 1,367 -> 635 s**
@@ -126,18 +133,13 @@ driver. Results: `rocm-tests/parity/` (`parity.json`, a two-row render per prop)
 - [x] Profiled (py-spy, `PYSPY_OUT=` on `run_pixal3d_batch.py`): what remains is Hi3D's last sampling pass
       (`hi3d_p3`), attention-bound. torch SDPA's flash kernel runs at head size 96 on gfx1201 at ~45 TFLOPS
       (`rocm-tests/tools/sdpa_hd96.py`); NVIDIA runs flash_attn + int8 SageAttention there
-- [ ] Attention speed (Codex consult 2026-12-01, gpt-6.2-astra high; ranked below Phase 2: a 1.33x faster `hi3d_p3`
-      saves ~85 s of the barn's 635 s). 45 TFLOPS is ~23% of gfx1201's ~195 TFLOPS dense fp16 WMMA peak. In order:
-  - [ ] Benchmark at Hi3D's real shape (22 heads x 96, packed strides, cross-attn with 2,917 keys), not just
-        `sdpa_hd96.py`'s 16-head case; also time 96 -> 128 padding and returning the SDPA result directly
-        (skip `empty_like` + copy at `sparc3d/nn/sparse/attention/backend.py:36`)
-  - [ ] A newer AOTriton in a side venv: torch here ships 0.11.2; AMD reports a large gfx1201 D=96 fwd gain in
-        0.14.2b (https://github.com/ROCm/aotriton/releases/tag/0.14.2b)
-  - [ ] Hi3D's own `sparc3d/nn/sparse/attention/int8_attention.py` (int8 QK, fp16 PV; this, not Pixal3D's wheel
-        kernel, is what Hi3D uses on NVIDIA): `rint` -> `nearbyint` at line 72-73, a HIP gate separate from
-        `sage.from_env()` in `pixal3d/staged/hi3d.py:403`, retune tiles for wave32 (128x64/4 warps came from a 3060).
-        Triton here already emits `v_wmma_i32_16x16x16_iu8` on gfx1201. Expected gain modest (QK only)
-  - Pixal3D's `sage_triton.py` (PTX `rcp.approx`, `rint`, wheel `_attn_fwd`, fixed D=128) is a bigger job: later
+- [x] Hi3D attention (2026-12-01, `rocm-tests/reports/hi3d-attention.md`): Hi3D's own int8-QK attention now runs on
+      gfx1201 by default (64x32 tile, 4 warps, 1 stage, fp32 PV accumulation, native `v_wmma_i32_16x16x16_iu8`, no
+      spills; ~0.9% rel L2 vs SDPA; `PIXAL3D_HI3D_INT8_ATTN=off` for SDPA). 1.46-1.60x per attention call. Whole prop:
+      **drone 177 -> 147 s, barn 613 -> 464 s** (NVIDIA 87 / 225 s), both one piece, 0.11-0.16% from AMD controls.
+      SDPA fallback returns a single span directly (bit-identical)
+- [ ] Later: a newer AOTriton (torch ships 0.11.2; AMD reports gfx1201 D=96 gains in 0.14.2b) in a side venv;
+      Pixal3D's `sage_triton.py` (PTX `rcp.approx`, `rint`, wheel `_attn_fwd`, D=128) for Pixal3D's own speed
 
 ## Known facts
 
@@ -147,4 +149,7 @@ driver. Results: `rocm-tests/parity/` (`parity.json`, a two-row render per prop)
 - **Memory:** WSL has 32 GB and Pixal3D peaks at **24 GB RSS**. Run ad hoc analysis under
   `systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 …`; never `trimesh .split()` a Pixal3D GLB
   (an OOM there took the whole distro down on 2026-11-30); never run Pixal3D beside another heavy job.
+- GPU jobs share `flock .gpu.lock` (gitignored); Codex workers' sandbox has no GPU and read-only `.git`, so the
+  manager runs their GPU jobs and commits. Other GPU users on this machine coordinate through a shared
+  folder outside the repo (see the local notes).
 - Claude scratchpads live in `/tmp` and are wiped when WSL restarts: keep results in this repo.
