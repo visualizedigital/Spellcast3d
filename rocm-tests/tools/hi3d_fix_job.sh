@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Run one mode per acquisition of the project GPU lock. Keep each attempt's artifacts.
+set -euo pipefail
+tools=$(cd -- "$(dirname -- "$0")" && pwd)
+root=$(cd -- "$tools/../.." && pwd)
+jobs="$root/projects/gpu-jobs/fix-hi3d"
+gpu="$root/code/venvs/pixal3d/bin/python"
+hub="$root/code/venvs/hub/bin/python"
+case ${1:-} in capture|replay|drone) mode=$1 ;; *) exit 2 ;; esac
+mkdir -p "$jobs"
+run=$(mktemp -d "$jobs/$mode.XXXXXX")
+echo "$run"
+exec >"$run/job.log" 2>&1
+cd "$root"
+export HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 GRADIO_ANALYTICS_ENABLED=False
+export PIXAL3D_HI3D_ATTN_TRACE=1 PYTHONUNBUFFERED=1
+unset SPARC3D_SPARSE_BACKEND PIXAL3D_HI3D_INT8_ATTN SPELLCAST_HI3D_CODE PYTHONPATH
+sha256sum code/hi3d/sparc3d/{models/autoencoders/streamed,ops/sparse_backend,nn/fused,nn/sparse/attention/backend}.py \
+    >"$run/hi3d.sha256"
+case "$mode" in
+    capture)
+        "$hub" "$tools/hi3d_capture_hub.py" "$run"
+        export SPELLCAST_HI3D_CODE="$run/spellcast/code/hi3d"
+        # Keep the frozen latent available for replay even if a later texture or export stage fails.
+        status=0
+        "$hub" "$run/hub_flow.py" || status=$?
+        test -s "$run/bunker-p3.pt"
+        sha256sum "$run/bunker-p3.pt" >"$run/latent.sha256"
+        ln -sfnT "$run" "$jobs/frozen"
+        logs="$run/spellcast/code/logs"
+        rg --no-ignore -g '*.log' -F '[hi3d capture] flex_gemm returned' "$logs"
+        rg --no-ignore -g '*.log' '\[hi3d capture\] sdpa_(windows|spans) returned' "$logs"
+        exit "$status"
+        ;;
+    replay)
+        frozen=$(readlink -e "$jobs/frozen")
+        sha256sum -c "$frozen/latent.sha256"
+        cd "$root/code/pixal3d"
+        export TRITON_CACHE_DIR="$root/code/venvs/pixal3d/triton-cache"
+        export FLEX_GEMM_AUTOTUNE_CACHE_PATH="$root/code/pixal3d/autotune_cache.json"
+        for budget in 12288 8192; do
+            "$gpu" "$tools/hi3d_field_replay.py" decode "$frozen/bunker-p3.pt" "$budget" "$run/$budget"
+        done
+        "$gpu" "$tools/hi3d_field_replay.py" compare "$run/12288" "$run/8192" "$run/comparison.json"
+        ;;
+    drone)
+        props="$root/projects/rocm-test"
+        name="fix-hi3d-drone"
+        port=$("$hub" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+        "$hub" "$tools/run_pixal3d_batch.py" "$props/heavy-hi3d-int8/reference.png" \
+            "$name" hi3d 1536 "$port" --attempt-dir "$run" >"$run/batch.log" 2>&1
+        rg -F '[SPARC3D] sparse convolutions: flex_gemm' "$run/launcher.log"
+        rg 'self- and cross-attention run int8' "$run/launcher.log"
+        rg '\[HI3D\] pass 3: .* points decoded' "$run/launcher.log"
+        if rg 'the int8 attention failed and is off|the fused kernels are off' "$run/launcher.log"; then exit 1; fi
+        test -s "$run/mesh/mesh.glb"
+        systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 \
+            "$gpu" "$tools/frag_replay.py" stats "$run/mesh/mesh.glb" --out "$run/components.json"
+        "$hub" - "$run" "$jobs/../hi3d-attention/drone-after" <<'PY'
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+def timings(folder):
+    text = (folder / "batch.log").read_text()
+    status = next(json.loads(line) for line in text.splitlines() if line.startswith('{"batch_id"'))
+    item, = status["items"].values()
+    assert status["state"] == item["state"] == "done" and not item.get("error"), status
+    return dict(item_s=item["result"]["seconds"], launcher_s=status["seconds"])
+
+run, baseline = map(Path, sys.argv[1:])
+assert (run / "reference.png").read_bytes() == (baseline / "reference.png").read_bytes()
+mesh, = json.loads((run / "components.json").read_text()).values()
+result = dict(after=timings(run), before=timings(baseline), welded_components=mesh["pieces"], faces=mesh["faces"],
+              source_sha256=hashlib.sha256((run / "reference.png").read_bytes()).hexdigest())
+(run / "timing.json").write_text(json.dumps(result, indent=2) + "\n")
+print(json.dumps(result))
+assert mesh["pieces"] == 1 and mesh["faces"] > 0
+PY
+        ;;
+esac
