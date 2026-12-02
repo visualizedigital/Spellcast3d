@@ -1,6 +1,6 @@
 # Phase 2 — AMD installer and hub
 
-Reviewed 2026-12-01 on the RX 9070 XT under WSL2. **Both geometry options produced a textured bunker GLB through the installed hub.** The initial install left substantial autotuning for the first Hi3D prop. A revised calibration covers the recorded convolution keys in a CPU replay. Its GPU verification is pending.
+Reviewed 2026-12-01 on the RX 9070 XT under WSL2. **Both Pixal3D and Hi3D produced a textured bunker GLB through the installed hub.** In a separate cold-cache host check, the revised install-time calibration covered all 149 convolution keys recorded by those jobs. Two Hi3D layers at previously unmeasured row counts reused the installed kernels and created zero new GPU binaries.
 
 ## Installed hub and artifacts
 
@@ -73,25 +73,41 @@ The three Pixal3D runtime/helper files beyond the original `calibrate*` scope ar
 | Replay of FP16 tile keys | 67/67 resolved, 62 matched the original winner | Same log |
 | Replay of FP32 tile keys | 21/21 resolved, all 21 matched the original winner | Same log |
 
-The offline replay evaluated the real lookup against earlier host measurements at the install's representative sizes. This proves coverage of the recorded signatures. It does not establish the speed of a newly calibrated install. Novel convolution shapes, other dtypes, grid sampling and adaptive voxelizer resolutions may still tune or compile at first use.
+The offline replay evaluated the lookup against earlier host measurements at the install's representative sizes.
 
 ```bash
 PATH="$PWD/projects/gpu-jobs/phase2/probe:$PATH" code/venvs/hub/bin/python -m pytest -q code/tests/test_rocm_install.py code/tests/test_graphics_card.py code/tests/test_linux.py
 python projects/gpu-jobs/phase2/warmup/offline_replay.py
 ```
 
-## Focused host verification pending
+## Cold-cache verification on the RX 9070 XT
 
-Allow an estimated **2–4 min** after acquiring the lock. The command limits host RAM to 8 GiB, disables swap for the scope, caps the PyTorch allocator at 20% of the GPU and terminates the batch after four minutes. It runs the revised calibration against empty caches in a new disposable venv that imports the existing scratch packages. A second process exercises two previously unmeasured sizes through Hi3D's real convolution layer and checks all 149 saved split-count and masked-tile keys. No model loading, hub launch or full prop generation is required for this check.
+The host check exited **0 at 16:13** under the shared GPU lock. It started with empty kernel caches in a disposable venv using the scratch install's packages. The scope limited RAM to 8 GiB with swap disabled, and the PyTorch allocator was capped at 20% of the GPU. Logs and measurements are in `projects/gpu-jobs/phase2/warmup/attempt.Q1BcRw/`.
+
+| Stage | Host result | Evidence in the attempt directory |
+|---|---|---|
+| Triton sampler warm-up | 23.34 s. Hi3D enabled int8 self- and cross-attention after its device check. | `calibration.log`, `result.json` |
+| Sparse convolution calibration | 150.27 s (2.5 min) for 23/23 shapes. Peak per shape 773 MiB, zero skipped. | `calibration.json` |
+| Bunker key lookup in a fresh process | 88/88 masked tile keys and 61/61 split-count keys resolved. | `replay.log`, `result.json` |
+| Compiled GPU binaries | 156 `.hsaco` files after calibration. Two real layer probes added zero. The check recorded zero errors. | `result.json` |
+
+The second process entered the staged batch path and ran each Hi3D layer twice on synthetic inputs. Both layers reused the installed split count and matching-precision tile. Times include the layer call and GPU synchronization.
+
+| Layer precision | Rows × input × output channels | First call (ms) | Second call (ms) |
+|---|---|---:|---:|
+| FP16 | 2,049 × 1,056 × 1,056 | 460.7 | 2.0 |
+| FP32 | 65,537 × 512 × 8 | 47.8 | 41.2 |
+
+The host used the following command.
 
 ```bash
 flock /home/ryan/spellcast3d-rocm/.gpu.lock systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 timeout --kill-after=5s 4m /home/ryan/spellcast3d-rocm/projects/gpu-jobs/phase2/warmup/run.sh > /home/ryan/spellcast3d-rocm/projects/gpu-jobs/phase2/warmup/host.log 2>&1
 ```
 
-The first line of `warmup/host.log` names the attempt directory. It retains `calibration.log`, `calibration.json`, `replay.log` and `result.json`. The result includes new binaries after calibration, measured first and repeated layer calls, and missing cache keys.
-
-## Installer and hub checkpoint
+## Phase 2 status and remaining work
 
 The manager committed the original installer and hub work in `a1589a4` (parent) and `b218321` (Pixal3D). The installer selects the HIP recipe and wheels in `code/spellcast/install/{components,wheels,preflight}.py`. `code/pixal3d/install.py` verifies HIP dependencies, and `code/spellcast/install/models.py` reuses the existing cache symlinks with Linux case sensitivity. The Pixal3D adapter selects SDPA for the base engine. The hub reports unknown WSL memory usage and explains unsupported NVIDIA-only tools. The broader capability audit and attention benchmarks are tracked separately.
 
-The revised installer, regression tests and GPU findings are committed in parent `e2f13e0`. The Pixal3D calibration and runtime changes are committed in `c2b4122` on the submodule's `rocm` branch. The manager owns the superproject's submodule pointer update after host verification.
+The revised installer and regression tests are committed in parent `e2f13e0`, and the Pixal3D calibration and runtime changes are committed in `c2b4122` on the submodule's `rocm` branch. The installer, both hub generation paths and calibration reuse are verified on this machine. The manager's superproject submodule pointer update remains open.
+
+The end-to-end bunker timings above predate the revised warm-up. The current revision's full first-prop time remains unmeasured. Other convolution shapes or dtypes, grid sampling and adaptive voxelizer resolutions can still tune or compile on first use.
