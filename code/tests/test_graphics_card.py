@@ -135,3 +135,13 @@ def test_the_graphics_card_line_of_the_config_file() -> None:
     assert twice.graphics_card == "auto" and "more than one graphics_card line" in twice.problems[0]
     assert "graphics_card = auto" in paths.CONFIG_TEMPLATE.read_text(encoding="utf-8")
     assert config.parse(paths.CONFIG_TEMPLATE.read_text(encoding="utf-8")).problems == ()
+
+def test_inherited_hip_visibility_on_nvidia_only_pc(cards, monkeypatch):
+    rtx = gpu.GpuInfo(0, "RTX 4090", 8.9, 24576, 0, "580", "GPU-4090")
+    gtx = gpu.GpuInfo(1, "GTX 1080", 6.1, 8192, 0, "580", "GPU-1080")
+    cards([rtx, gtx], own="1")
+    monkeypatch.setenv("HIP_VISIBLE_DEVICES", "0")
+    assert gpu.primary_gpu() == gtx
+    child = paths.clean_env(extra=gpu.pixal3d_card_env(gpu.primary_gpu()))
+    assert child["CUDA_VISIBLE_DEVICES"] == "1" and child["CUDA_DEVICE_ORDER"] == "PCI_BUS_ID"
+    assert child["PIXAL3D_CARD_SM"] == "61" and child["DISABLE_ADDMM_CUDA_LT"] == "1"

@@ -210,20 +210,17 @@ def own_devices() -> str:
     return "" if _handed_down() else os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
 
 
-def wanted_card() -> str:
-    """Honor a parent process's choice, then the artist's visible devices, then graphics_card in the config."""
+def _visible_card(gpus: list[GpuInfo]) -> GpuInfo | None:
+    """Resolve hardware ordinals in the namespace of the vendor that owns the setting."""
     handed = _handed_down()
-    if handed:
-        return handed
-    hip = os.environ.get("HIP_VISIBLE_DEVICES", "").strip()
-    if hip:
-        return "amd:" + hip.split(",")[0].strip()
-    own = own_devices()
-    if own:
-        return own.split(",")[0].strip()
-    from . import config    # (it imports the installer's model lists: only when a card is asked for)
-
-    return config.graphics_card()
+    hip = os.environ.get("HIP_VISIBLE_DEVICES", "").partition(",")[0].strip()
+    cuda = os.environ.get("CUDA_VISIBLE_DEVICES", "").partition(",")[0].strip()
+    for wanted, amd in ((handed, handed.startswith("amd:")), ("amd:" + hip, True), (cuda, False)):
+        if wanted:
+            match = _match([card for card in gpus if card.amd == amd], wanted)
+            if match is not None:
+                return match
+    return None
 
 
 def _rank(card: GpuInfo) -> tuple[bool, bool, bool, int, float]:
@@ -233,8 +230,7 @@ def _rank(card: GpuInfo) -> tuple[bool, bool, bool, int, float]:
             card.vram_total_mb, card.compute_cap)
 
 
-def pick(gpus: list[GpuInfo], wanted: str = AUTO) -> GpuInfo | None:
-    """Pick a display index, UUID prefix or AMD device ordinal. AUTO keeps the first of equally ranked cards."""
+def _match(gpus: list[GpuInfo], wanted: str) -> GpuInfo | None:
     asked = wanted.strip().lower()
     for card in gpus:
         if asked.startswith("amd:") and card.amd:
@@ -243,7 +239,12 @@ def pick(gpus: list[GpuInfo], wanted: str = AUTO) -> GpuInfo | None:
                 return card
         if asked == str(card.index) or (asked.startswith("gpu-") and card.uuid.lower().startswith(asked)):
             return card
-    return max(gpus, key=_rank, default=None)
+    return None
+
+
+def pick(gpus: list[GpuInfo], wanted: str = AUTO) -> GpuInfo | None:
+    """Match a configured display index or UUID, falling back to the best supported card."""
+    return _match(gpus, wanted) or max(gpus, key=_rank, default=None)
 
 
 # The card picked for this process and whether the PC has several. Decided once and kept:
@@ -266,7 +267,10 @@ def _identity(card: GpuInfo) -> str:
 def _decide(gpus: list[GpuInfo]) -> tuple[GpuInfo, bool] | None:
     global _decided
     if _decided is None and gpus:
-        card = pick(gpus, wanted_card())
+        card = _visible_card(gpus)
+        if card is None:
+            from . import config
+            card = pick(gpus, config.graphics_card())
         assert card is not None
         _decided = (card, len(gpus) > 1)
     return _decided
