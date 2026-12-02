@@ -4,7 +4,7 @@ Prepared December 1, 2026. Owner transmission and acknowledgment are pending.
 
 | Attachment | Content |
 |---|---|
-| `payload/triflow-6ff913142504fd3928aeaf876c761083408db056.tar.gz` | **132,483,891 bytes** of compressed source, including all four nested revisions and their notices |
+| `payload/triflow-643d8dcbc56f637d5ea00b36ea7135b63688c2a4.tar.gz` | **132,483,891 bytes** of compressed source, including all four nested revisions and their notices |
 | `CHANGES.md` | Dated supplement, byte-identical to the copy inside the archive |
 | `manifest.json` | Archive size, SHA-256 and full revision IDs |
 
@@ -12,4 +12,4 @@ The owner sends the attachments with the draft in `cover-note.md` to the Exhibit
 
 The large attachment is gitignored. To reproduce it from the integrated revision with populated submodules, run `python rocm-tests/triflow-delivery/pack.py code/triflow` with Python 3.11 and compare the printed manifest to `manifest.json`. The archive is built from Git blobs and contains the recursive tracked source tree. Model downloads and repository metadata are excluded.
 
-For the manager, `documentation.bundle` carries the one documentation commit on top of `cfd3fdb62118b0d7795ee638d611df55f198cc38`. Its tree includes the supplement in this directory. The shared child checkout still has the same pending file edit until integration. Retain the bundle's exact commit ID when updating the child branch and parent gitlink so they match the archive and release-test fallback.
+`documentation.bundle` contains the documentation commit `643d8dcbc56f637d5ea00b36ea7135b63688c2a4` on top of `cfd3fdb62118b0d7795ee638d611df55f198cc38`. The parent project pins this commit. The owner retains the bundle with the delivery record.

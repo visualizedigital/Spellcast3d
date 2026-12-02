@@ -12,7 +12,7 @@ import tarfile
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-REVISION = "6ff913142504fd3928aeaf876c761083408db056"
+REVISION = "643d8dcbc56f637d5ea00b36ea7135b63688c2a4"
 
 
 def git(repo, *args):

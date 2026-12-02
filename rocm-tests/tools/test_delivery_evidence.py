@@ -25,6 +25,15 @@ def git(repo, *args):
 def test_triflow_attachment_matches_git_blobs_and_four_nested_pins():
     manifest = json.loads((DELIVERY / "manifest.json").read_text())
     root = Path(os.environ.get("TRIFLOW_DELIVERY_CHECKOUT", ROOT / "code/triflow"))
+    pin = git(ROOT, "rev-parse", "HEAD:code/triflow").decode().strip()
+    assert manifest["revisions"]["."] == pin
+    assert manifest["file"] == f"triflow-{pin}.tar.gz"
+    assert git(root, "bundle", "list-heads", DELIVERY / "documentation.bundle").decode().splitlines() == [
+        f"{pin} refs/heads/rocm"
+    ]
+    cover = (DELIVERY / "cover-note.md").read_text()
+    assert pin in cover and manifest["sha256"] in cover
+    assert manifest["file"] in (DELIVERY / "README.md").read_text()
     archive = DELIVERY / "payload" / manifest["file"]
     expected = {}
     assert len(manifest["revisions"]) == 5

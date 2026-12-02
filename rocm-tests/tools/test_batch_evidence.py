@@ -1,11 +1,14 @@
 """Run the batch evidence checks in a process so false success is visible as exit status."""
-from pathlib import Path
 import json
+import os
+from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, call, patch
 
 HERE = Path(__file__).resolve().parent
 
@@ -45,11 +48,42 @@ class BatchProof(unittest.TestCase):
             python.chmod(0o755)
             self.assertEqual(subprocess.run(["bash", script], capture_output=True).returncode, 23)
 
+    def test_spill_only_and_default_batch(self):
+        from pixal3d_mode_job import selected_cases
+
+        self.assertEqual(selected_cases(["--case", "spill"]), ("spill",))
+        self.assertEqual(selected_cases([]), ("wave", "spill", "resume"))
+
+    def test_spill_probe_caps_the_current_device_on_both_retries(self):
+        cuda = Mock()
+        cuda.current_device.return_value = 2
+        torch = SimpleNamespace(cuda=cuda, uint8="uint8", OutOfMemoryError=MemoryError,
+                                empty=Mock(side_effect=MemoryError("test allocation")))
+
+        def original(ctx, prop, mode):
+            return mode
+
+        parts = SimpleNamespace(TABLE={"ss": original})
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, SPELLCAST_MODE_JOB=tmp), \
+                patch.dict(sys.modules, {"torch": torch, "pixal3d.staged": SimpleNamespace(parts=parts)}):
+            import pixal3d_mode_probe as probe
+
+            job = Path(tmp)
+            (job / "case.json").write_text(json.dumps({"case": "spill", "ids": ["item"]}))
+            with patch.object(probe, "JOB", job):
+                probe.begin("batch", job, ["item"], False, True, 1)
+                ctx, prop = SimpleNamespace(device="cuda"), SimpleNamespace(id="item")
+                for mode in ("normal", "tight"):
+                    with self.assertRaises(MemoryError):
+                        parts.TABLE["ss"](ctx, prop, mode)
+                self.assertEqual(parts.TABLE["ss"](ctx, prop, "uncapped"), "uncapped")
+            self.assertEqual(cuda.set_per_process_memory_fraction.call_args_list, [call(0.001, 2)] * 2)
+            self.assertEqual(torch.empty.call_args_list, [call(64 << 20, dtype="uint8", device="cuda")] * 2)
+            events = [json.loads(line) for line in (job / "events.jsonl").read_text().splitlines()]
+            self.assertEqual([e["mode"] for e in events if e["kind"] == "allocator_oom"], ["normal", "tight"])
+
 
 def fixture(case, tmp):
-    from types import SimpleNamespace
-    from unittest.mock import patch
-
     import httpx
     import run_pixal3d_batch as runner
 

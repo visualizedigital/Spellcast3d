@@ -1,9 +1,9 @@
 {
-  "file": "triflow-6ff913142504fd3928aeaf876c761083408db056.tar.gz",
+  "file": "triflow-643d8dcbc56f637d5ea00b36ea7135b63688c2a4.tar.gz",
   "bytes": 132483891,
   "sha256": "df4be7ce2cc4c99ab205047cc088c2f67f093be3f48d246039c89d913f8c0341",
   "revisions": {
-    ".": "6ff913142504fd3928aeaf876c761083408db056",
+    ".": "643d8dcbc56f637d5ea00b36ea7135b63688c2a4",
     "third_party/Direct3D-S2": "a1cf235b2881cff04a91900060a9546b40e7ee5d",
     "third_party/TRELLIS": "f17fdf12d8f17a6a09225f01756d141285dc848f",
     "third_party/TRELLIS/trellis/representations/mesh/flexicubes": "815e075a2a400d06c48d94c347674344ed6ae5c5",

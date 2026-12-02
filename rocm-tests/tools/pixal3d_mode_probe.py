@@ -26,8 +26,9 @@ def begin(batch_id, work_dir, plans, resume, spill, wave_size):
             # Real allocator rejection under a small per-process cap. No other GPU
             # process, physical VRAM exhaustion or synthetic engine event is needed.
             torch.cuda.empty_cache()
-            torch.cuda.set_per_process_memory_fraction(0.001, ctx.device)
-            record("allocator_probe", prop=prop.id, mode=mode)
+            device_index = torch.cuda.current_device()
+            torch.cuda.set_per_process_memory_fraction(0.001, device_index)
+            record("allocator_probe", prop=prop.id, mode=mode, device_index=device_index)
             try:
                 torch.empty(64 << 20, dtype=torch.uint8, device=ctx.device)
             except torch.OutOfMemoryError:

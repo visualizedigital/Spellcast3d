@@ -1,4 +1,5 @@
 """Host-only ROCm coverage via scratch hub jobs. Run under the shared GPU lock."""
+import argparse
 import hashlib
 import json
 import os
@@ -15,6 +16,7 @@ import httpx
 ROOT = Path(__file__).resolve().parents[2]
 JOB = ROOT / "projects/gpu-jobs/fix-ui-evidence"
 TOOLS = Path(__file__).resolve().parent
+CASES = ("wave", "spill", "resume")
 
 
 def prepare(run):
@@ -151,7 +153,15 @@ def run_case(client, root, run, case, launcher_port):
     return {"job": jid, "items": results, **evidence(case, events, jid, ids)}
 
 
+def selected_cases(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--case", choices=CASES, help="Run one case (default: all three)")
+    case = parser.parse_args(argv).case
+    return (case,) if case else CASES
+
+
 def main():
+    cases = selected_cases()
     if not __debug__:
         raise RuntimeError("Run the acceptance driver with assertions enabled")
     JOB.mkdir(parents=True, exist_ok=True)
@@ -183,7 +193,7 @@ def main():
                     time.sleep(.25)
             status = api(client, "GET", "/api/status")
             assert status["gpu"]["arch"] == "gfx1201" and status["tools"]["pixal3d"]["installed"], status
-            for case in ("wave", "spill", "resume"):
+            for case in cases:
                 try:
                     if case == "wave" and not status["multiview"]["available"]:
                         raise RuntimeError("The pinned multi-view files are missing")
