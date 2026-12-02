@@ -331,14 +331,18 @@ def forge_supported(gpu: GpuInfo | None) -> tuple[bool, str]:
 
 
 def qwen_supported(gpu: GpuInfo | None) -> tuple[bool, str]:
-    # No NVIDIA GPU is final for this PC (recorded as unsupported, re-checked at each start), as for Forge.
     if gpu is None:
+        if os.name != "nt":
+            return False, ("Qwen-Image could not find a supported GPU. Check the NVIDIA driver or, for an RX 9070 "
+                           "series card, the ROCm driver and rocminfo. You can still bring your own images.")
         return False, ("No NVIDIA graphics card was found (or its driver is not installed). Qwen-Image 2.1 needs "
                        "one to make images; you can still bring your own images. If this PC has an NVIDIA card, "
                        "install its latest driver from https://www.nvidia.com/drivers and start Spellcast3D again: "
                        "Qwen-Image 2.1 is then installed by itself.")
     if gpu.amd:
-        return False, "Qwen-Image is not available on ROCm yet. Bring your own images to the Images stage."
+        if os.name != "nt" and gpu.arch == "gfx1201":
+            return True, ""
+        return False, f"The Qwen-Image HIP engine is built for gfx1201 on Linux ({gpu.name}, {gpu.arch})."
     if gpu.compute_cap < QWEN_MIN_CC:
         return False, (f"Your graphics card ({gpu.name}) is too old for Qwen-Image 2.1: it needs a GTX 1060 or newer. "
                        f"You can still bring your own images.")

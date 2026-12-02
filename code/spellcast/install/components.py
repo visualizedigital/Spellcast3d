@@ -2069,7 +2069,8 @@ SEEDVR2_RUNNER = "SeedVR2's runner"     # (what a missing runner is called among
 
 class Qwen(_PinnedModels):
     """Qwen-Image 2.1, the default image generator: no PyTorch. A small venv for its launcher (fastapi, uvicorn,
-    pillow: requirements-qwen.txt), Spellcast3D's own pinned build of stable-diffusion.cpp with NVIDIA's CUDA
+    pillow: requirements-qwen.txt), Spellcast3D's pinned stable-diffusion.cpp build (HIP on gfx1201, otherwise CUDA)
+    with the ROCm SDK or NVIDIA's CUDA
     libraries beside it (sdcpp.py: Windows' from the official release's zip unless a venv has them, Linux' from the
     pip packages in this venv), and its AI models (models.py qwen_manifest): the Turbo's denoiser of the size
     spellcast3d-config.ini picks, or of a bigger size already in the folder (models.qwen_size_on_disk: the artist's
@@ -2080,8 +2081,6 @@ class Qwen(_PinnedModels):
     title = "Qwen-Image 2.1"
     uses_gpu = True
     models_dir = paths.MODELS_QWEN
-    # Not downloaded or kept when a venv here has PyTorch's identical CUDA DLLs (linked: sdcpp.link_cuda_dlls).
-    torch_shared_gb = sdcpp.CUDA_GB
     VENV_GB = 0.1
     # The model size of this installer run (install/main.py pins it at the start): spellcast3d-config.ini edited while
     # it downloads must not change what it is fetching. None: what the file says now.
@@ -2118,30 +2117,44 @@ class Qwen(_PinnedModels):
         return sum(size for size, _sha in self.manifest.values()) / 1e9
 
     @property
+    def torch_shared_gb(self) -> float:
+        return 0.0 if torch_build() is ROCM else sdcpp.CUDA_GB
+
+    @property
     def size_gb(self) -> float:                 # type: ignore[override]
+        if torch_build() is ROCM:
+            # Checkout, build and installed libraries, plus the SDK on a fresh Qwen-only installation.
+            return self.models_gb + self.VENV_GB + 2.0 + (0.0 if sdcpp.hip_sdk_available() else 20.0)
         return self.models_gb + sdcpp.RUNTIME_GB + sdcpp.CUDA_GB + self.VENV_GB
 
     @property
     def about(self) -> str:                     # type: ignore[override]
+        runtime = ("builds stable-diffusion.cpp for AMD with the ROCm SDK." if torch_build() is ROCM else
+                   "its runtime, stable-diffusion.cpp (0.3 GB; no PyTorch); takes 30-60 minutes depending on your "
+                   "internet speed.")
         return (f"Image generation, built in (Qwen's research licence for the model; the pictures you make are yours, "
                 f"also for commercial work). Downloads about {self.models_gb:.0f} GB of AI models (Qwen-Image 2.1 "
                 f"Turbo; the full model is an optional download from the Images page; not those already on this PC) "
-                f"and its runtime, stable-diffusion.cpp (0.3 GB; no PyTorch); takes 30-60 minutes depending on your "
-                f"internet speed.")
+                f"and {runtime}")
 
     def requirements_file(self) -> Path:
         return INSTALL_DIR / "requirements-qwen.txt"
 
     def inputs(self) -> dict[str, str]:
-        return {"runtime": f"{sdcpp.SDCPP.release.tag} {sdcpp.SDCPP.sha256} {sdcpp.CUDA_PIN}",
+        runtime = (f"HIP gfx1201 {sdcpp.COMMIT} {sdcpp.GGML_COMMIT} {sdcpp.hip_build_pin()}"
+                   if torch_build() is ROCM else f"{sdcpp.SDCPP.release.tag} {sdcpp.SDCPP.sha256} {sdcpp.CUDA_PIN}")
+        return {"runtime": runtime,
                 "requirements": state.file_sha256(self.requirements_file())}
 
     def supported(self, gpu_info: gpu.GpuInfo | None) -> tuple[bool, str]:
         return gpu.qwen_supported(gpu_info)
 
+    def _missing_runtime(self) -> list[str]:
+        return sdcpp.hip_missing() if torch_build() is ROCM else sdcpp.missing()
+
     def missing_files(self) -> list[str]:
         runner = self.models_dir / models.SEEDVR2_CODE / models.SEEDVR2_CODE_LANDMARK
-        return super().missing_files() + sdcpp.missing() + ([] if runner.is_file() else [SEEDVR2_RUNNER])
+        return super().missing_files() + self._missing_runtime() + ([] if runner.is_file() else [SEEDVR2_RUNNER])
 
     def _download_models(self, ctx: Ctx) -> None:
         """Its files, then SeedVR2's runner (Omni-Texture's "Detailed"), checked file by file, as LATO.2's DINOv2
@@ -2154,6 +2167,8 @@ class Qwen(_PinnedModels):
 
     def download_hosts(self) -> set[str]:
         hosts = super().download_hosts()
+        if torch_build() is ROCM:
+            return hosts | ({"github.com"} if sdcpp.hip_missing() and not sdcpp.hip_sources_cached() else set())
         runtime = bool(sdcpp.runtime_missing()) and not sdcpp.on_this_pc(sdcpp.SDCPP)
         cuda = (sdcpp.CUDART is not None and [n for n in sdcpp.cuda_missing() if not sdcpp.torch_libs(n)]
                 and not sdcpp.on_this_pc(sdcpp.CUDART))
@@ -2193,7 +2208,7 @@ class Qwen(_PinnedModels):
         self._verify_runtime(ctx)
 
     def repair(self, ctx: Ctx) -> None:
-        runtime = ctx.dry_run or bool(sdcpp.missing())
+        runtime = ctx.dry_run or bool(self._missing_runtime())
         self._install_runtime(ctx, until=0.1)
         self._fetch_models(ctx, until=1.0)
         if runtime:
@@ -2204,6 +2219,15 @@ class Qwen(_PinnedModels):
         on Windows two zips, each from its own release; on Linux the engine's zip, and the libraries linked from this
         venv's packages. The engine's goes over an install made with another build of it, whole."""
         folder = paths.QWEN_SDCPP
+        if torch_build() is ROCM:
+            if not sdcpp.hip_missing():
+                return
+            ctx.step("Building the gfx1201 image engine", until=until)
+            if not sdcpp.hip_sdk_available():
+                ctx.pip(self.id, *ROCM.pixal_extras, "--extra-index-url", ROCM.index, fail=_download_failed(self.title))
+            ctx.run(["bash", str(sdcpp.HIP_BUILD_SCRIPT), str(folder / "hip")], cwd=paths.CODE, env=ctx.env(self.id),
+                    fail="Building Qwen's HIP engine failed. Check the build log, CMake, a C++ compiler and the ROCm SDK.")
+            return
         if ctx.dry_run:
             sdcpp.dry_run(ctx.out.line, folder)
             return
@@ -2246,8 +2270,10 @@ class Qwen(_PinnedModels):
                                      f"{LOG_HINT}") from e
 
     def _verify_runtime(self, ctx: Ctx) -> None:
-        """The launcher's packages import, and stable-diffusion.cpp loads and sees the NVIDIA GPU."""
-        ctx.run([self._python(), "-c", sdcpp.VERIFY_CODE], cwd=paths.QWEN_SDCPP, env=ctx.env(self.id),
+        """The launcher's packages import and the selected backend enumerates a GPU."""
+        hip = torch_build() is ROCM
+        folder = paths.QWEN_SDCPP / "hip" if hip else paths.QWEN_SDCPP
+        ctx.run([self._python(), "-c", sdcpp.verify_code(hip)], cwd=folder, env=ctx.env(self.id),
                 fail=_broken(self.title))
 
 
