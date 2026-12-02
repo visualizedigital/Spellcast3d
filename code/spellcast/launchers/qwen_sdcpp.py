@@ -47,7 +47,7 @@ PINNED_TAG = "spellcast-perf-25d4127"
 START_AGAIN = os.environ.get("SPELLCAST_START_AGAIN", "double-click run-spellcast3d.bat")
 # What the engine's libraries need from the system besides Spellcast3D's own files.
 NEEDS_ON_THIS_SYSTEM = ("The Microsoft Visual C++ Redistributable or the NVIDIA driver" if os.name == "nt"
-                        else "NVIDIA's driver")
+                        else "The GPU driver or its runtime libraries")
 PINNED_COMMIT = "25d412700bd616e4a9118abe6c5b42498de038f4"       # sd_commit() answers its first 7 characters
 DLL_NAME = "stable-diffusion.dll"
 CUDA_DLLS = ("cudart64_12.dll", "cublas64_12.dll", "cublasLt64_12.dll")
@@ -213,10 +213,20 @@ class LayoutError(RuntimeError):
 
 # ---- loading ----------------------------------------------------------------------------------------------------
 
+def is_hip(sdcpp: Path) -> bool:
+    return os.name != "nt" and ((sdcpp / "libggml-hip.so").is_file() or (sdcpp / "hip-build.json").is_file())
+
+
+def runtime_files(sdcpp: Path) -> tuple[str, ...]:
+    if is_hip(sdcpp):
+        return (DLL_NAME, "libggml.so", "libggml-base.so", "libggml-cpu.so", "libggml-hip.so",
+                "rocm/lib/libamdhip64.so")
+    return (DLL_NAME,) + GGML_DLLS + CUDA_DLLS
+
+
 def missing_files(sdcpp: Path) -> list[str]:
     """What load() needs in the sdcpp folder and does not find there."""
-    names = (DLL_NAME,) + GGML_DLLS + CUDA_DLLS
-    return [name for name in names if not (sdcpp / name).is_file()]
+    return [name for name in runtime_files(sdcpp) if not (sdcpp / name).is_file()]
 
 
 def prepare_dll_search(sdcpp: Path) -> None:

@@ -908,9 +908,9 @@ def test_main_loads_the_dll_through_load_runtime() -> None:
     import inspect
 
     source = inspect.getsource(server.main)
-    assert ('load_runtime(sdcpp_dir, args.pin, in_ram=args.placement != "gpu", matmul=args.matmul,\n'
+    assert ('load_runtime(sdcpp_dir, args.pin, in_ram=args.placement != "gpu", matmul="mmq" if hip else args.matmul,\n'
             '                           capability=device["capability"] if device else None)') in source
-    assert (source.index("sdcpp.prepare_dll_search(sdcpp_dir)") < source.index("cuda.devices()")
+    assert (source.index("sdcpp.prepare_dll_search(sdcpp_dir)") < source.index("runtime.devices()")
             < source.index("device = compute_device(devices, args.placement)") < source.index("load_runtime("))
     assert "sdcpp.load(" not in source and "sdcpp.load(" in inspect.getsource(server.load_runtime)
 
@@ -2622,7 +2622,8 @@ def test_a_shifted_field_fails_the_round_trip(monkeypatch: pytest.MonkeyPatch) -
 
 def test_failures_to_load_the_runtime_are_explained() -> None:
     assert "not the version" in sdcpp.describe_failure(sdcpp.LayoutError("width is 1"))
-    assert "Visual C++" in sdcpp.describe_failure(OSError("[WinError 126] The specified module could not be found"))
+    dependency = "Visual C++" if os.name == "nt" else "GPU driver"
+    assert dependency in sdcpp.describe_failure(OSError("module could not be found"))
     assert "run-spellcast3d.bat" in server.startup_hint(sdcpp.LayoutError("x"))
     assert "out of memory" in server.startup_hint(server.OutOfMemory("x"))
 

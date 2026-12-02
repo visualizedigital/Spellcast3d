@@ -264,14 +264,14 @@ PREFIX_DROP_ENV = "SD_QWEN_PREFIX_DROP"
 FIRST_BLOCK_CACHE_AUTO_BELOW = (7, 0)
 
 
-def first_block_cache_on(asked: bool | None, capability: tuple[int, int]) -> bool:
+def first_block_cache_on(asked: bool | None, capability: tuple[int, int] | None) -> bool:
     """Whether a picture of the full model is drawn with the First-Block Cache: the artist's tick, or by the card when
     it is None (the Turbo never: sampling)."""
-    return asked if asked is not None else tuple(capability) < FIRST_BLOCK_CACHE_AUTO_BELOW
+    return asked if asked is not None else capability is not None and tuple(capability) < FIRST_BLOCK_CACHE_AUTO_BELOW
 
 
 def sampling(model: str, steps: int, cfg_scale: float, sampler: str, first_block_cache: bool | None,
-             capability: tuple[int, int]) -> dict[str, Any]:
+             capability: tuple[int, int] | None) -> dict[str, Any]:
     """How a request of `model` is drawn -> {"steps", "sigmas" (the schedule, or None: the sampler's own),
     "cfg_scale", "sampler", "first_block_cache" (on?)}. The Turbo: its fixed TURBO_SIGMAS, euler, no guidance, no
     First-Block Cache, whatever the request said; FLUX.3: FLUX3_STEPS on the engine's own schedule, euler, no
@@ -751,7 +751,7 @@ VAE_DIRECT_PASCAL = ((6, 1), (7, 0))   # [first, last) capability of the GTX 10x
 
 
 def vae_direct(budget: int, width: int = SIZE, height: int = SIZE,
-               capability: tuple[int, int] = VAE_DIRECT_MIN_CAPABILITY, kept_mb: int = 0) -> bool:
+               capability: tuple[int, int] | None = VAE_DIRECT_MIN_CAPABILITY, kept_mb: int = 0) -> bool:
     """Whether the VAE runs with direct convolutions (sd.cpp's vae_conv_direct, chosen once for the context): where the
     usual decode of a picture of the default size would need tiles but the direct one fits in one piece (8 GB cards:
     ~2.2 s instead of ~3.2 s in tiles), on a card of VAE_DIRECT_MIN_CAPABILITY or newer. Not where the usual one fits
@@ -761,6 +761,8 @@ def vae_direct(budget: int, width: int = SIZE, height: int = SIZE,
     (major, minor). kept_mb: the diffusion weights the engine keeps on the card between runs (keep_params): the decode
     must fit beside them, so the direct one is taken wherever it does, the usual one (its im2col buffers would push
     the weights off the card for every picture) only where the direct one does not."""
+    if capability is None:
+        return False
     cap = tuple(capability)
     if VAE_DIRECT_PASCAL[0] <= cap < VAE_DIRECT_PASCAL[1]:
         return True
@@ -836,14 +838,14 @@ PASS_ENV = "SD_QWEN_PREFIX_PASS"
 PASS_MIN_CAPABILITY = (8, 0)
 
 
-def set_prefix_pass(capability: tuple[int, int], engine_knows: bool,
+def set_prefix_pass(capability: tuple[int, int] | None, engine_knows: bool,
                     environ: MutableMapping[str, str] | None = None) -> str:
     """SD_QWEN_PREFIX_PASS for this card and engine build (see PASS_ENV) -> the log's line."""
     environ = os.environ if environ is None else environ
     current = environ.get(PASS_ENV)
     if current is not None:
         return f"first step: {PASS_ENV}={current} was already set, kept"
-    if engine_knows and tuple(capability) >= PASS_MIN_CAPABILITY:
+    if engine_knows and capability is not None and tuple(capability) >= PASS_MIN_CAPABILITY:
         environ[PASS_ENV] = "1"
         return f"first step: the prefix in a pass of its own ({PASS_ENV}=1), the same pictures"
     environ[PASS_ENV] = "0"
@@ -864,20 +866,20 @@ def set_keep(keep: bool, environ: MutableMapping[str, str] | None = None) -> str
     return "weights between runs: freed at each run's end (the card has no room to keep them beside the decode)"
 
 
-def attention_choice(asked: str, pinned: bool, capability: tuple[int, int]) -> str:
+def attention_choice(asked: str, pinned: bool, capability: tuple[int, int] | None) -> str:
     """The diffusion model's attention: "sage" (the engine's SageAttention) for --attention auto with the pinned engine
     build, or for --attention sage with any build (developers: a build under test), on a card of compute capability
     SAGE_MIN_CAPABILITY or newer; else "flash" (see ATTENTIONS: asked for sage attention on an older card, the engine
     refuses to start instead of falling back). capability: the card's (major, minor), always given - an assumed one
     is how an old card would be asked for sage attention."""
     wanted = asked == "sage" or (asked == "auto" and pinned)
-    return "sage" if wanted and tuple(capability) >= SAGE_MIN_CAPABILITY else "flash"
+    return "sage" if wanted and capability is not None and tuple(capability) >= SAGE_MIN_CAPABILITY else "flash"
 
 
-def flux3_attention_choice(asked: str, capability: tuple[int, int]) -> str:
+def flux3_attention_choice(asked: str, capability: tuple[int, int] | None) -> str:
     """FLUX.3 Image Klein's attention: FLUX3_ATTENTION_AUTO (flash) unless --attention sage asks for the sage op (on a
     card that has its kernels, as attention_choice)."""
-    if asked == "sage" and tuple(capability) >= SAGE_MIN_CAPABILITY:
+    if asked == "sage" and capability is not None and tuple(capability) >= SAGE_MIN_CAPABILITY:
         return "sage"
     return FLUX3_ATTENTION_AUTO
 
@@ -1220,53 +1222,78 @@ class Progress:
 
 # ---- the GPU side --------------------------------------------------------------------------------------------------
 
-class Cuda:
-    """The CUDA runtime next to stable-diffusion.dll (the very DLL ggml-cuda uses): the card's memory before loading,
-    and whether CUDA still works after an error."""
+class GpuRuntime:
+    """Device queries and the post-error health check shared by CUDA and HIP."""
+    prefix: str
 
-    def __init__(self) -> None:
-        self.rt = ctypes.CDLL("cudart64_12.dll" if os.name == "nt" else "libcudart.so.12")
-        self.rt.cudaMemGetInfo.argtypes = [ctypes.POINTER(ctypes.c_size_t), ctypes.POINTER(ctypes.c_size_t)]
-        self.rt.cudaDeviceGetAttribute.argtypes = [ctypes.POINTER(ctypes.c_int), ctypes.c_int, ctypes.c_int]
+    def __init__(self, library: str) -> None:
+        self.rt = ctypes.CDLL(library)
+        self.fn("MemGetInfo").argtypes = [ctypes.POINTER(ctypes.c_size_t), ctypes.POINTER(ctypes.c_size_t)]
+
+    def fn(self, name: str) -> Any:
+        return getattr(self.rt, self.prefix + name)
 
     def release_others(self, keep: int, devices: list[dict[str, Any]]) -> None:
-        """Measuring a card (devices) gives this process a context on it, a few hundred MB of its memory: give them
-        back on every card but `keep`, the one sd.cpp computes on, and make that one current again."""
         for device in devices:
-            if device["index"] != keep and self.rt.cudaSetDevice(device["index"]) == 0:
-                self.rt.cudaDeviceReset()
-        self.rt.cudaSetDevice(keep)
+            if device["index"] != keep and self.fn("SetDevice")(device["index"]) == 0:
+                self.fn("DeviceReset")()
+        self.fn("SetDevice")(keep)
+
+    def card_info(self, index: int) -> tuple[str, tuple[int, int] | None] | None:
+        raise NotImplementedError
 
     def devices(self) -> list[dict[str, Any]]:
-        """[{"index", "name", "total_mb", "free_mb", "capability"}] of every CUDA device."""
-        count = ctypes.c_int(0)
-        if self.rt.cudaGetDeviceCount(ctypes.byref(count)) != 0:
+        count = ctypes.c_int()
+        if self.fn("GetDeviceCount")(ctypes.byref(count)) != 0:
             return []
         found = []
         for index in range(count.value):
-            free, total = ctypes.c_size_t(0), ctypes.c_size_t(0)
-            major, minor = ctypes.c_int(0), ctypes.c_int(0)
-            if self.rt.cudaSetDevice(index) != 0 or self.rt.cudaMemGetInfo(ctypes.byref(free), ctypes.byref(total)) \
-                    or self.rt.cudaDeviceGetAttribute(ctypes.byref(major), 75, index) \
-                    or self.rt.cudaDeviceGetAttribute(ctypes.byref(minor), 76, index):
-                continue            # 75, 76: cudaDevAttrComputeCapabilityMajor / Minor; a card they fail on is no use
-            found.append({"index": index, "name": device_name(index), "total_mb": total.value // 2 ** 20,
-                          "free_mb": free.value // 2 ** 20, "capability": (major.value, minor.value)})
+            free, total = ctypes.c_size_t(), ctypes.c_size_t()
+            if self.fn("SetDevice")(index) or self.fn("MemGetInfo")(ctypes.byref(free), ctypes.byref(total)):
+                continue
+            info = self.card_info(index)
+            if info is None:
+                continue
+            name, capability = info
+            found.append({"index": index, "name": name, "total_mb": total.value // 2 ** 20,
+                          "free_mb": free.value // 2 ** 20, "capability": capability})
         return found
 
     def works(self) -> bool:
-        """False when CUDA is broken for this process (a sticky error: an illegal access, a launch failure, a Windows
-        GPU timeout). Running out of memory for the test allocation is no such error."""
-        err = self.rt.cudaDeviceSynchronize()
+        err = self.fn("DeviceSynchronize")()
         if err == 0:
             pointer = ctypes.c_void_p()
-            err = self.rt.cudaMalloc(ctypes.byref(pointer), ctypes.c_size_t(256))
+            err = self.fn("Malloc")(ctypes.byref(pointer), ctypes.c_size_t(256))
             if err == 0:
-                self.rt.cudaFree(pointer)
-        if err not in (0, 2):                    # 2: cudaErrorMemoryAllocation
-            print(f"[spellcast] CUDA check failed: error {err}", flush=True)
+                self.fn("Free")(pointer)
+        if err not in (0, 2):  # out of memory alone does not invalidate the context
+            print(f"[spellcast] {self.prefix.upper()} check failed: error {err}", flush=True)
             return False
         return True
+
+
+class Cuda(GpuRuntime):
+    prefix = "cuda"
+
+    def __init__(self) -> None:
+        super().__init__("cudart64_12.dll" if os.name == "nt" else "libcudart.so.12")
+        self.rt.cudaDeviceGetAttribute.argtypes = [ctypes.POINTER(ctypes.c_int), ctypes.c_int, ctypes.c_int]
+
+    def card_info(self, index: int) -> tuple[str, tuple[int, int]] | None:
+        major, minor = ctypes.c_int(), ctypes.c_int()
+        attr = self.rt.cudaDeviceGetAttribute
+        if attr(ctypes.byref(major), 75, index) or attr(ctypes.byref(minor), 76, index):
+            return None
+        return device_name(index), (major.value, minor.value)
+
+
+class Hip(GpuRuntime):
+    prefix = "hip"
+
+    def card_info(self, index: int) -> tuple[str, None]:
+        name = ctypes.create_string_buffer(256)
+        self.rt.hipDeviceGetName(name, len(name), index)
+        return name.value.decode("utf-8", "replace") or f"ROCm{index}", None
 
 
 def device_name(index: int) -> str:
@@ -1599,6 +1626,8 @@ class QwenEngine:
         # the prefix cache's model args are Qwen-Image 2.1's: none for FLUX.3
         args = model_args(self.placement) if self.model in QWEN_MODELS else None
         p.model_args = keep(args.encode("ascii") if args else None)
+        if self.placement.get("backend"):
+            p.backend = keep(self.placement["backend"].encode("ascii"))
         if self.placement.get("params_backend"):
             p.params_backend = keep(self.placement["params_backend"].encode("ascii"))
         if self.placement.get("max_vram"):
@@ -3017,7 +3046,7 @@ def model_problem(engine: Any, model: str) -> str | None:
     return MODEL_MISSING[model].format(name=missing[0]) if missing else None
 
 
-def request_words(req: GenerateRequest, seed: int, capability: tuple[int, int]) -> str:
+def request_words(req: GenerateRequest, seed: int, capability: tuple[int, int] | None) -> str:
     """The log's line of a request: its pictures, the model and how it is drawn (sampling)."""
     plan = sampling(req.model, req.steps, req.cfg_scale, req.sampler, req.first_block_cache, capability)
     guided = condition_count(plan["cfg_scale"]) > 1
@@ -3448,7 +3477,7 @@ def main() -> int:
         return 2
     # The engine's libraries (1.1 GB with the CUDA runtime) are read ahead like the weights: from a cold cache
     # Windows pages them in piece by piece as the first context is made (14 s where the drive answered slowly).
-    libraries = [sdcpp_dir / name for name in (sdcpp.DLL_NAME, *sdcpp.GGML_DLLS, *sdcpp.CUDA_DLLS)]
+    libraries = [sdcpp_dir / name for name in sdcpp.runtime_files(sdcpp_dir)]
     threading.Thread(target=read_ahead, args=(libraries, None, "Engine libraries"), name="qwen-libraries",
                      daemon=True).start()
     flux3_models = Path(args.flux3_models).resolve() if args.flux3_models else None
@@ -3468,10 +3497,11 @@ def main() -> int:
     progress = Progress()
     try:
         sdcpp.prepare_dll_search(sdcpp_dir)     # the CUDA runtime beside the engine: the card is known before the DLL
-        cuda = Cuda()
-        devices = cuda.devices()
+        hip = sdcpp.is_hip(sdcpp_dir)
+        runtime = Hip(str(sdcpp_dir / "rocm/lib/libamdhip64.so")) if hip else Cuda()
+        devices = runtime.devices()
         device = compute_device(devices, args.placement) if devices else None
-        lib = load_runtime(sdcpp_dir, args.pin, in_ram=args.placement != "gpu", matmul=args.matmul,
+        lib = load_runtime(sdcpp_dir, args.pin, in_ram=args.placement != "gpu", matmul="mmq" if hip else args.matmul,
                            capability=device["capability"] if device else None)
     except Exception as exc:
         traceback.print_exc()
@@ -3492,11 +3522,14 @@ def main() -> int:
              f"{len(flux3_there)} of 3 there (a request for it is refused until all are).")
           + ("" if flux3_engine else " Its requests are refused."), flush=True)
     if device is None:
+        if hip:
+            print("[spellcast] HIP could not query an AMD GPU. Check the ROCm driver.", flush=True)
+            return 2
         print("[spellcast] Qwen-Image needs an NVIDIA graphics card, and CUDA sees none (or its driver is too old for "
               "CUDA 12.8).", flush=True)
         return 2
     if len(devices) > 1:
-        cuda.release_others(device["index"], devices)
+        runtime.release_others(device["index"], devices)
     card_mb = int(args.card_gb * 1024) if args.card_gb else device["total_mb"]
     free_mb = min(device["free_mb"], card_mb)
     max_vram = args.max_vram
@@ -3530,10 +3563,13 @@ def main() -> int:
     placement["keep_params"] = os.environ.get(KEEP_ENV) == "1"      # as the engine sees it
     placement["vae_direct"] = vae_direct(placement["budget_mb"], capability=device["capability"],
                                          kept_mb=diffusion_mb if placement["keep_params"] else 0)
-    placement["capability"] = tuple(device["capability"])     # first_block_cache_on's default per card
+    placement["capability"] = device["capability"]     # first_block_cache_on's default per card
+    if hip:
+        placement["backend"] = f"ROCm{device['index']}"
+    arch = placement["backend"] if hip else "sm_%d%d" % device["capability"]
     ram = free_ram_mb()
-    print(f"[spellcast] Starting Qwen-Image 2.1 ({quality}) on {args.host}:{args.port}: {device['name']} (sm_"
-          f"{device['capability'][0]}{device['capability'][1]}, {device['total_mb']:,} MB, {device['free_mb']:,} MB "
+    print(f"[spellcast] Starting Qwen-Image 2.1 ({quality}) on {args.host}:{args.port}: {device['name']} ({arch}, "
+          f"{device['total_mb']:,} MB, {device['free_mb']:,} MB "
           f"free" + (f", treated as {card_mb:,} MB" if args.card_gb else "") + f"); weights {weights_mb:,} MB; RAM "
           f"free " + (f"{ram:,} MB" if ram is not None else "unknown") + f"; placement {placement}.", flush=True)
     if placement["name"] == "offload" and ram is not None and ram < weights_mb:
@@ -3564,7 +3600,7 @@ def main() -> int:
     info = {"gpu": device["name"], "vram_mb": device["total_mb"], "placement": placement["name"], "quality": quality,
             "sheet_side": sheet_side(placement["budget_mb"]),
             "sdcpp": sdcpp.PINNED_TAG if sdcpp.is_pinned(lib) else sdcpp.commit(lib)}
-    app = build_app(engine, gpu, progress, projects_root, info, cuda_works=cuda.works)
+    app = build_app(engine, gpu, progress, projects_root, info, cuda_works=runtime.works)
     code = 0
     try:
         uvicorn.run(LoopbackGuard(app) if is_loopback(args.host) else app, host=args.host, port=args.port,

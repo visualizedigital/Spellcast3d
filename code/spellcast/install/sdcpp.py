@@ -1,7 +1,8 @@
 """stable-diffusion.cpp (MIT), Qwen-Image 2.1's runtime: Spellcast3D's own CUDA 12 build of it for Windows and for
 Linux, pinned and unpacked into code/venvs/qwen/sdcpp, with NVIDIA's CUDA runtime libraries next to it. STDLIB ONLY.
 
-Linux: the engine's zip of the same release, built from the same commits on Ubuntu 22.04 (SDCPP_LINUX: its
+Linux on gfx1201 uses a local HIP build in sdcpp/hip with a link to its ROCm SDK.
+Linux on NVIDIA: the engine's zip of the same release, built from the same commits on Ubuntu 22.04 (SDCPP_LINUX: its
 libraries find each other and what lies beside them by their own folder), and NVIDIA's CUDA runtime from its pip
 packages (CUDA_PACKAGES, which Qwen-Image's install puts into its venv), linked into the folder like Windows' DLLs -
 there is no CUDA zip there.
@@ -36,6 +37,7 @@ the two builds apart, and the four files only the official release had are remov
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import zipfile
@@ -44,7 +46,7 @@ from pathlib import Path
 from typing import Callable
 
 from .. import paths
-from . import models, venvs
+from . import models, state, venvs
 
 Log = Callable[[str], None]
 
@@ -225,27 +227,83 @@ CUDA_PIN = CUDART.sha256 if CUDART is not None else " ".join(CUDA_PACKAGES)
 # zip, when they are not links to PyTorch's.
 RUNTIME_GB = (sum(SDCPP.files.values()) + SDCPP.size) / 1e9
 CUDA_GB = (sum(size for size, _sha in CUDA_DLLS.values()) + (CUDART.size if CUDART is not None else 0)) / 1e9
+HIP_BUILD_SCRIPT = paths.CODE / "release" / "engine" / "build_engine_linux_rocm.sh"
+HIP_FILES = ("libstable-diffusion.so", "libggml.so", "libggml-base.so", "libggml-cpu.so", "libggml-hip.so",
+             "sd-cli", "sd-server")
+HIP_BUILD_MARK = "hip-build.json"
+
+
+def hip_build_pin() -> str:
+    return state.fingerprint({name: state.file_sha256(HIP_BUILD_SCRIPT.with_name(name))
+                              for name in (HIP_BUILD_SCRIPT.name, "ggml-gfx1201.patch")})
+
+
+def hip_sources_cached() -> bool:
+    patch = state.file_sha256(HIP_BUILD_SCRIPT.with_name("ggml-gfx1201.patch"))
+    src = paths.DOWNLOADS / f"qwen-hip-{patch[:12]}" / "sd"
+    return state.git_head(src) == COMMIT and state.git_head(src / "ggml") == GGML_COMMIT
+
+
+def hip_sdk_available() -> bool:
+    system = Path(os.environ.get("ROCM_PATH") or "/opt/rocm")
+    for name in (paths.PIXAL3D, paths.QWEN):
+        # rocm-sdk expands the development tree on its first invocation.
+        if ((paths.venv_dir(name) / "bin/rocm-sdk").is_file()
+                and (venvs.site_packages(paths.venv_dir(name)) / "_rocm_sdk_devel").is_dir()):
+            return True
+    return (system / "bin/hipcc").is_file() and (system / "lib/libhipblas.so").is_file()
+
+
+def record_hip_build(folder: Path) -> None:
+    sizes = {name: (folder / name).stat().st_size for name in HIP_FILES}
+    paths.write_text_atomic(folder / HIP_BUILD_MARK, json.dumps({"build": hip_build_pin(), "files": sizes}))
+
+
+def hip_missing() -> list[str]:
+    folder = paths.QWEN_SDCPP / "hip"
+    try:
+        mark = json.loads((folder / HIP_BUILD_MARK).read_text())
+        if (mark["build"] == hip_build_pin() and isinstance(mark["files"], dict)
+                and mark["files"].keys() == set(HIP_FILES)
+                and not _wrong_size(folder, mark["files"])
+                and all((folder / "rocm/lib" / name).is_file()
+                        for name in ("libamdhip64.so", "libhipblas.so", "librocblas.so"))):
+            return []
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return ["stable-diffusion.cpp (ROCm)"]
+
+
 # Checks that the runtime loads, is the pinned build and sees the GPU: run by the qwen venv's Python in the runtime's
 # folder. sd_commit() answers the first characters of the commit the DLL was built from ("25d412700bd616e4a9118abe6c5b42498de038f4"; this build's
 # sd_version() is "unknown", so it is not asked). The rule is the launcher's (qwen_sdcpp.is_pinned).
-VERIFY_CODE = ("import ctypes, os\n"
-               "here = os.getcwd()\n"
-               "if hasattr(os, 'add_dll_directory'): os.add_dll_directory(here)\n"
-               f"sd = ctypes.CDLL(os.path.join(here, '{LIBRARY}'))\n"
-               "sd.sd_commit.restype = ctypes.c_char_p\n"
-               "sd.sd_list_devices.restype = ctypes.c_size_t\n"
-               "sd.sd_list_devices.argtypes = [ctypes.c_char_p, ctypes.c_size_t]\n"
-               "buf = ctypes.create_string_buffer(1 << 16)\n"
-               "sd.sd_list_devices(buf, len(buf))\n"
-               "devices = buf.value.decode('utf-8', 'replace').strip()\n"
-               "commit = (sd.sd_commit() or b'').decode('ascii', 'replace').strip().lower()\n"
-               "print('stable-diffusion.cpp commit', commit or '?')\n"
-               "print(devices)\n"
-               f"if len(commit) < 7 or not '{COMMIT}'.startswith(commit):\n"
-               f"    raise SystemExit('{LIBRARY} is not the pinned build ({ENGINE.tag})')\n"
-               "if 'CUDA' not in devices: raise SystemExit('stable-diffusion.cpp cannot use the NVIDIA GPU')\n"
-               "import fastapi, uvicorn, PIL\n"
-               "print('Qwen-Image 2.1 runtime OK')\n")
+
+
+def verify_code(hip: bool = False) -> str:
+    device_check = ("if not any(re.fullmatch(r'ROCm[0-9]+', row.split('\\t', 1)[0]) for row in devices.splitlines()):"
+                    " raise SystemExit('stable-diffusion.cpp cannot use the AMD GPU')\n" if hip else
+                    "if 'CUDA' not in devices: raise SystemExit('stable-diffusion.cpp cannot use the NVIDIA GPU')\n")
+    return ("import ctypes, os, re\n"
+            "here = os.getcwd()\n"
+            "if hasattr(os, 'add_dll_directory'): os.add_dll_directory(here)\n"
+            f"sd = ctypes.CDLL(os.path.join(here, '{LIBRARY}'))\n"
+            "sd.sd_commit.restype = ctypes.c_char_p\n"
+            "sd.sd_list_devices.restype = ctypes.c_size_t\n"
+            "sd.sd_list_devices.argtypes = [ctypes.c_char_p, ctypes.c_size_t]\n"
+            "buf = ctypes.create_string_buffer(1 << 16)\n"
+            "sd.sd_list_devices(buf, len(buf))\n"
+            "devices = buf.value.decode('utf-8', 'replace').strip()\n"
+            "commit = (sd.sd_commit() or b'').decode('ascii', 'replace').strip().lower()\n"
+            "print('stable-diffusion.cpp commit', commit or '?')\n"
+            "print(devices)\n"
+            f"if len(commit) < 7 or not '{COMMIT}'.startswith(commit):\n"
+            f"    raise SystemExit('{LIBRARY} is not the pinned build ({ENGINE.tag})')\n"
+            f"{device_check}"
+            "import fastapi, uvicorn, PIL\n"
+            "print('Qwen-Image 2.1 runtime OK')\n")
+
+
+VERIFY_CODE = verify_code()
 
 
 def _wrong_size(folder: Path, files: dict[str, int]) -> list[str]:

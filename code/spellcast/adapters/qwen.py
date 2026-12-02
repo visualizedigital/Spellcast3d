@@ -349,7 +349,11 @@ class QwenAdapter(ToolAdapter):
         """The model the wish names (a model it holds or loads), and the arithmetic of the stage it names: the
         launcher's --matmul holds until it stops."""
         stage = self._stage(wish)
-        return self._wished(wish) in (None, _holding) and (stage is None or matmul_arg(settings, stage) == _matmul)
+        return self._wished(wish) in (None, _holding) and (stage is None or self._matmul_arg(settings, stage) == _matmul)
+
+    def _matmul_arg(self, settings: Mapping[str, Any], stage: str) -> str:
+        # The fork's W8A8 kernels only run on NVIDIA.
+        return "mmq" if self._gpu and self._gpu.amd else matmul_arg(settings, stage)
 
     def check_model(self, settings: Mapping[str, Any]) -> None:
         """StageError for a prop set to a model that cannot draw now: the full model or FLUX.3 while its files are
@@ -376,16 +380,18 @@ class QwenAdapter(ToolAdapter):
         # this start alone loads the model an early start asked for: a later one (a job's, a hand-off's) the Turbo;
         # and it takes the arithmetic of the stage it was asked for (Images' when none was)
         _holding, self.first_model = self.first_model or DEFAULT_MODEL, None
-        _matmul, self.first_stage = matmul_arg(settings, self.first_stage), "images"
-        sdcpp = paths.QWEN_SDCPP
+        _matmul, self.first_stage = self._matmul_arg(settings, self.first_stage), "images"
+        hip = self._gpu is not None and self._gpu.amd
+        sdcpp = paths.QWEN_SDCPP / "hip" if hip else paths.QWEN_SDCPP
         if not sdcpp.is_dir():
             raise StageError("Qwen-Image 2.1's image engine (stable-diffusion.cpp) is missing. Close Spellcast3D and "
                              f"start it again with {paths.LAUNCHER} to finish the installation.")
         env = paths.clean_env(self.tool_id)
         # stable-diffusion.dll loads ggml-cuda.dll and the CUDA runtime DLLs from its own folder
         env["PATH"] = os.pathsep.join(part for part in (str(sdcpp), env.get("PATH")) if part)
-        if os.name != "nt":     # ... as the launcher itself loads NVIDIA's libraries by their names
-            env["LD_LIBRARY_PATH"] = os.pathsep.join(part for part in (str(sdcpp), env.get("LD_LIBRARY_PATH")) if part)
+        if os.name != "nt":
+            dirs = [str(sdcpp), str(sdcpp / "rocm/lib")] if hip else [str(sdcpp)]
+            env["LD_LIBRARY_PATH"] = os.pathsep.join(part for part in (*dirs, env.get("LD_LIBRARY_PATH")) if part)
         # A [profiling] switch on (developers): the same server, started through the entry that attaches the profilers
         script = PROFILED_ENTRY if any(config.profiling().values()) else paths.LAUNCHERS / "qwen_server.py"
         log.info("Qwen-Image 2.1 reads: %s", model_files.qwen_files_words(self.quality, self.text_encoder,

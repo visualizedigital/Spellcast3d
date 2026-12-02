@@ -1,0 +1,203 @@
+diff --git a/src/ggml-cuda/ggml-cuda.cu b/src/ggml-cuda/ggml-cuda.cu
+index 7232369..a605c9f 100644
+--- a/src/ggml-cuda/ggml-cuda.cu
++++ b/src/ggml-cuda/ggml-cuda.cu
+@@ -60,8 +60,10 @@
+ #include "ggml-cuda/topk-moe.cuh"
+ #include "ggml-cuda/unary.cuh"
+ #include "ggml-cuda/upscale.cuh"
++#ifndef GGML_USE_HIP
+ #include "ggml-cuda/w8a8-emu.cuh"
+ #include "ggml-cuda/w8a8-mm.cuh"
++#endif
+ #include "ggml-cuda/wkv.cuh"
+ #include "ggml-cuda/gla.cuh"
+ #include "ggml-cuda/gated_delta_net.cuh"
+@@ -2582,6 +2584,7 @@ static void ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
+         return;
+     }
+
++#ifndef GGML_USE_HIP
+     if (ggml_cuda_w8a8_emu(ctx, src0, src1, dst)) {  // research emulation, inactive unless GGML_CUDA_W8A8 is set
+         return;
+     }
+@@ -2589,6 +2592,7 @@ static void ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
+         ggml_cuda_w8a8_mul_mat(ctx, src0, src1, dst);
+         return;
+     }
++#endif
+
+     const int cc        = ggml_cuda_info().devices[ctx.device].cc;
+     const int warp_size = ggml_cuda_info().devices[ctx.device].warp_size;
+@@ -2645,9 +2649,11 @@ static bool ggml_cuda_mul_mat_uses_mmq_q8_1(const ggml_backend_cuda_context & ct
+     if (bad_padding_clear) {
+         return false;
+     }
++#ifndef GGML_USE_HIP
+     if (ggml_cuda_w8a8_supported(ctx, dst)) {  // the W8A8 path takes it (its own fusions: ggml_cuda_try_fuse_w8a8)
+         return false;
+     }
++#endif
+     const int cc        = ggml_cuda_info().devices[ctx.device].cc;
+     const int warp_size = ggml_cuda_info().devices[ctx.device].warp_size;
+     const int64_t ne11  = src1->ne[1];
+@@ -4315,6 +4321,7 @@ static int ggml_cuda_quantized_consumers(const ggml_backend_cuda_context & ctx,
+     return n > 0 && ggml_node_get_use_count(cgraph, t_idx) == n ? n : 0;
+ }
+
++#ifndef GGML_USE_HIP
+ // ggml_cuda_quantized_consumers' counterpart for the W8A8 path: the number of MUL_MAT nodes right after node t_idx
+ // (1..4) that use its output as src1, are all of its uses and that the W8A8 path computes (ggml_cuda_w8a8_supported),
+ // when t (F32, contiguous, one channel and sample, not a graph output, not a view) can be handed to them as quantized
+@@ -4336,6 +4343,7 @@ static int ggml_cuda_w8a8_consumers(const ggml_backend_cuda_context & ctx, const
+     }
+     return n > 0 && ggml_node_get_use_count(cgraph, t_idx) == n ? n : 0;
+ }
++#endif
+
+ // The q8_1 buffer size for the n MUL_MATs after node t_idx (the largest any of them would allocate).
+ static size_t ggml_cuda_consumers_q8_1_bytes(const ggml_cgraph * cgraph, int t_idx, int n) {
+@@ -4503,6 +4511,7 @@ static int ggml_cuda_try_fuse_into_concat(ggml_backend_cuda_context * cuda_ctx,
+     return j - i;
+ }
+
++#ifndef GGML_USE_HIP
+ // Index of the down MUL_MAT when nodes[j] heads a [gate | up] MUL_MAT -> SWIGLU -> MUL_MAT chain that the W8A8 path runs
+ // as one (ggml_cuda_w8a8_glu), else -1. View nodes between them are skipped.
+ static int ggml_cuda_w8a8_glu_chain(ggml_backend_cuda_context * cuda_ctx, const ggml_cgraph * cgraph, const int j) {
+@@ -4598,6 +4607,7 @@ static int ggml_cuda_try_fuse_w8a8(ggml_backend_cuda_context * cuda_ctx, ggml_cg
+     return n - 1;
+ }
+
++#endif
+ // nodes[mm_idx] = a quantized MUL_MAT of a [gate | up] weight, then (view nodes skipped) a one-tensor SWIGLU of it
+ // (gate first) and a quantized MUL_MAT of that (e.g. a transformer MLP's down projection): the first product runs with
+ // the SwiGLU and the second product's q8_1 quantization in its epilogue (ggml_cuda_mul_mat_q_glu, same values), the
+@@ -5262,6 +5272,7 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph
+         }
+     }
+
++#ifndef GGML_USE_HIP
+     // the W8A8 path's fusions (SCALE + MUL_MAT, shared src1, [gate | up] -> SWIGLU -> down)
+     if (node->op == GGML_OP_SCALE || node->op == GGML_OP_MUL_MAT) {
+         const int n_fused = ggml_cuda_try_fuse_w8a8(cuda_ctx, cgraph, i);
+@@ -5269,6 +5280,7 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph
+             return n_fused;
+         }
+     }
++#endif
+
+     // scale + mul_mat: the MUL_MAT's src1 is a SCALE output used by nothing else, and the product goes through
+     // ggml_cuda_mul_mat_q: the scale is applied while quantizing src1 (the same FMA per value as scale_f32), so the
+@@ -5377,6 +5389,7 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph
+             }
+             return 3 + n_mm;
+         }
++#ifndef GGML_USE_HIP
+         // the W8A8 path's products (q, k and v of a block, or a [gate | up] product heading the GLU chain): the norm's
+         // output written directly as their quantized activations (the quantizer's exact arithmetic), never in f32
+         const int n_w = ggml_cuda_w8a8_norm_fusion_enabled() ? ggml_cuda_w8a8_consumers(*cuda_ctx, cgraph, i + 3) : 0;
+@@ -5418,6 +5431,7 @@ static int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph
+             }
+             return 3 + n_w;
+         }
++#endif
+         ggml_cuda_op_mul_add_norm_mul_fused(*cuda_ctx, node, cgraph->nodes[i + 1], cgraph->nodes[i + 2], cgraph->nodes[i + 3]);
+         return 3;
+     }
+diff --git a/src/ggml-cuda/mmq.cu b/src/ggml-cuda/mmq.cu
+index 9652b71..228d30a 100644
+--- a/src/ggml-cuda/mmq.cu
++++ b/src/ggml-cuda/mmq.cu
+@@ -2,7 +2,9 @@
+ #include "mmq.cuh"
+ #include "quantize.cuh"
+ #include "mmid.cuh"
++#ifndef GGML_USE_HIP
+ #include "mmqx-dp4a.cuh"
++#endif
+
+ #include <algorithm>
+ #include <array>
+@@ -88,6 +90,7 @@ static void ggml_cuda_mul_mat_q_switch_type(ggml_backend_cuda_context & ctx, con
+     }
+ }
+
++#ifndef GGML_USE_HIP
+ // ---- MMQX (mmqx-dp4a.cuh): MMQ's Q4_K / Q5_K products bit for bit, laid out for the GTX 10xx --------------------------
+
+ // On by default on cc 6.1 cards (the GTX 10xx: measured there, NOTES-mmqx.md); GGML_CUDA_MMQX=off keeps MMQ.
+@@ -198,6 +201,7 @@ static void ggml_cuda_mul_mat_qx(ggml_backend_cuda_context & ctx, const mmq_args
+         ggml_cuda_mmqx_check(ctx, args, stream);
+     }
+ }
++#endif
+
+ void ggml_cuda_mul_mat_q(
+         ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
+@@ -302,10 +306,12 @@ void ggml_cuda_mul_mat_q(
+             ne02, ne12, s02, s12, s2,
+             ne03, ne13, s03, s13, s3,
+             ne1, ne1};
++#ifndef GGML_USE_HIP
+         if (ggml_cuda_mmqx_takes(args, cc)) {
+             ggml_cuda_mul_mat_qx(ctx, args, cc, stream);
+             return;
+         }
++#endif
+         ggml_cuda_mul_mat_q_switch_type(ctx, args, stream);
+         return;
+     }
+diff --git a/src/ggml-cuda/rope.cu b/src/ggml-cuda/rope.cu
+index fe5555b..6868e79 100644
+--- a/src/ggml-cuda/rope.cu
++++ b/src/ggml-cuda/rope.cu
+@@ -1025,7 +1025,7 @@ static __global__ void rope_table_f32(
+     const bool odd = lane & 1;
+ #pragma unroll
+     for (int k = 0; k < nc; ++k) {
+-        const float other = __shfl_xor_sync(0xffffffff, v[k], 1);
++        const float other = __shfl_xor_sync(0xffffffff, v[k], 1, 32);
+         const int   col   = 32*k + lane;
+         if (col < ncols) {
+             const float  xe = odd ? other : v[k];
+diff --git a/src/ggml-cuda/vendors/hip.h b/src/ggml-cuda/vendors/hip.h
+index 94ec19c..503e21c 100644
+--- a/src/ggml-cuda/vendors/hip.h
++++ b/src/ggml-cuda/vendors/hip.h
+@@ -92,6 +92,7 @@
+ #define cudaMemcpy hipMemcpy
+ #define cudaMemcpyAsync hipMemcpyAsync
+ #define cudaMemcpyPeerAsync hipMemcpyPeerAsync
++#define cudaMemcpy2D hipMemcpy2D
+ #define cudaMemcpy2DAsync hipMemcpy2DAsync
+ #define cudaMemcpyDeviceToDevice hipMemcpyDeviceToDevice
+ #define cudaMemcpyDeviceToHost hipMemcpyDeviceToHost
+diff --git a/src/ggml-cuda/w8a8-format.cuh b/src/ggml-cuda/w8a8-format.cuh
+index feebae3..d84edf5 100644
+--- a/src/ggml-cuda/w8a8-format.cuh
++++ b/src/ggml-cuda/w8a8-format.cuh
+@@ -3,7 +3,11 @@
+ // The W8A8 path's tile constants and the layout of its quantized activations (q_x int8 rows, the per-32 sub-scales sy
+ // in the token tile's order, d_t), shared by its kernels (w8a8.cuh) and the fused norm writer (norm.cu).
+
++#ifdef GGML_USE_HIP
++#include <hip/hip_runtime.h>
++#else
+ #include <cuda_runtime.h>
++#endif
+ #include <cstdint>
+
+ // The activations' sub-scale range: sy in 1 .. W8A8_SY_MAX (5 bits), d_g = d_t * sy / W8A8_SY_MAX. The GEMM adds
+diff --git a/src/ggml-hip/CMakeLists.txt b/src/ggml-hip/CMakeLists.txt
+index a6a6b72..8a690d8 100644
+--- a/src/ggml-hip/CMakeLists.txt
++++ b/src/ggml-hip/CMakeLists.txt
+@@ -61,6 +61,7 @@ file(GLOB   GGML_HEADERS_ROCM "../ggml-cuda/*.cuh")
+ list(APPEND GGML_HEADERS_ROCM "../../include/ggml-cuda.h")
+
+ file(GLOB   GGML_SOURCES_ROCM "../ggml-cuda/*.cu")
++list(FILTER GGML_SOURCES_ROCM EXCLUDE REGEX "/w8a8-(mm|emu)\\.cu$")
+ file(GLOB   SRCS "../ggml-cuda/template-instances/fattn-tile*.cu")
+ list(APPEND GGML_SOURCES_ROCM ${SRCS})
+ file(GLOB   SRCS "../ggml-cuda/template-instances/fattn-mma*.cu")
