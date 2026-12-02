@@ -176,6 +176,37 @@ driver. Results: `rocm-tests/parity/` (`parity.json`, a two-row render per prop)
 - [ ] Later: a newer AOTriton (torch ships 0.11.2; AMD reports gfx1201 D=96 gains in 0.14.2b) in a side venv;
       Pixal3D's `sage_triton.py` (PTX `rcp.approx`, `rint`, wheel `_attn_fwd`, D=128) for Pixal3D's own speed
 
+## Review and fixes (2026-12-01, night)
+
+A read-only Codex review (gpt-6.2-astra, max reasoning; `rocm-tests/reports/review-2026-12-01.md`) found real bugs;
+three Codex fix workers (G Hi3D, H installer, I UI/evidence/licences) fixed them. Reports: `rocm-tests/reports/fix-hi3d.md`,
+`fix-installer.md`, `fix-ui-evidence.md`.
+
+- [x] **CUDA regression fixed**: `int8mm.py`'s CUDA `rint` helper called itself (my replace-all), silently turning
+      int8 off on NVIDIA (pixal3d c661056)
+- [x] **Hi3D budget invariance**: the HIP large conv now reduces input channels in a fixed order in Triton
+      (`sparc3d/ops/triton/row_product.py`): hipBLAS rounds the same row differently by GEMM slot. Frozen bunker latent
+      decodes **bit-identically at 12 and 8 GB** (was 254M differing values, 20 sign flips); drone 147.6 s (was 145.3),
+      one piece. Also: whole-level `large` decision + upstream offset order, HIP dispatch ignores CUDA-only packages,
+      the looser fused-kernel tolerance is HIP-only (hi3d 712829c)
+- [x] **Installer**: ROCm wheel manifest `code/spellcast/install/rocm-wheels.json` (SHA-256, ABI, gfx1201 checked;
+      local `code/whl-rocm` preferred), model-identity manifest (this machine = pinned upstream bytes, 34 files / 49 GB),
+      receipts survive hard-link/chmod changes, calibration requires real warm-up calls (cold 178 s, warm 9 s, 90/0
+      Triton hits/misses), mixed-GPU selection, Linux release packaging passes
+- [x] The main checkout is now installed **through the installer** (`install.py --only pixal3d,imesh,lato2,triflow`);
+      before, the hub would have shown Pixal3D "not installed"
+- [x] **Pixal3D modes on AMD through the hub**: multi-view + two-item wave (140 s), forced spill, interrupt + resume
+      (skipped 10 stages): all pass
+- [x] UI: the "faster image generation" switch no longer promises a speed-up on HIP; AGPL source link in the hub header
+      in remote mode. nvdiffrast notices + full licence verified. Parity metric now point-to-triangle + area +
+      components + materials (barn: 0.12% mean distance, 45% less area, 185 vs 2 pieces)
+- [ ] **Owner**: send `rocm-tests/triflow-delivery/` (TriFlow 643d8dc + change supplement + cover note) to TriFlow's
+      Exhibit A contributor and keep the delivery record (ADPNCL §3.4(b))
+- [ ] **Owner**: approve publishing the five HIP wheels as release assets (tag `rocm-wheels-1`) so a clean install works
+- [ ] An RTX run of **this fork** (all NVIDIA evidence is upstream 1fab2d3); a clean-WSL install from the public
+      instructions after the wheels are published; clicking through the hub page by hand
+- [ ] Commercial use: Spellcast's licence notice treats Pixal3D and Hi3D meshes (and TriFlow) as non-commercial
+
 ## Known facts
 
 - An earlier TRELLIS.2 ROCm setup on this machine (the Cardboard-box-a forks above) is the reference build.
@@ -184,7 +215,7 @@ driver. Results: `rocm-tests/parity/` (`parity.json`, a two-row render per prop)
 - **Memory:** WSL has 32 GB and Pixal3D peaks at **24 GB RSS**. Run ad hoc analysis under
   `systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 …`; never `trimesh .split()` a Pixal3D GLB
   (an OOM there took the whole distro down on 2026-11-30); never run Pixal3D beside another heavy job.
-- GPU jobs share `flock .gpu.lock` (gitignored); Codex workers' sandbox has no GPU and read-only `.git`, so the
+- Host scripts must not use `rg` (not installed). GPU jobs share `flock .gpu.lock` (gitignored); Codex workers' sandbox has no GPU and read-only `.git`, so the
   manager runs their GPU jobs and commits. Other GPU users on this machine coordinate through a shared
   folder outside the repo (see the local notes).
 - Claude scratchpads live in `/tmp` and are wiped when WSL restarts: keep results in this repo.
