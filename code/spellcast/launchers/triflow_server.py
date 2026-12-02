@@ -645,7 +645,12 @@ BROKEN = ("TriFlow stopped after an error that left the graphics card unusable f
 
 
 def _ram_peak_mb() -> int:
+    """Process-lifetime peak resident memory, in MiB."""
     try:
+        if sys.platform == "linux":
+            import resource
+
+            return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
         import psutil
 
         info = psutil.Process().memory_info()

@@ -36,7 +36,7 @@ if str(paths.LAUNCHERS) not in sys.path:     # the launchers import their siblin
 import triflow_server as server  # noqa: E402
 
 LICENSE_URL = "https://github.com/IgorAherne/triflow/blob/5cf7f00e4f5d5745a1cafbb21ff5d7d28bb4f878/LICENSE"
-TRIFLOW_COMMIT = "5cf7f00e4f5d5745a1cafbb21ff5d7d28bb4f878"
+TRIFLOW_COMMIT = "cfd3fdb62118b0d7795ee638d611df55f198cc38"  # release fallback when no parent gitlink is available
 # TriFlow's nested checkouts and their pinned commits (TriFlow's own gitlinks; FlexiCubes is TRELLIS's).
 NESTED = {
     "third_party/TRELLIS": "f17fdf12d8f17a6a09225f01756d141285dc848f",
@@ -627,6 +627,18 @@ def test_triflows_own_words_reach_the_artist(adapter: TriflowAdapter, root: Path
 def test_a_prop_without_a_3d_model_is_refused(adapter: TriflowAdapter, tmp_path: Path) -> None:
     with pytest.raises(base.StageError, match="3D model"):
         run(adapter, tmp_path, lambda r: httpx.Response(500), {})
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux reports ru_maxrss in KiB")
+def test_linux_ram_peak_uses_the_process_high_water_mark(monkeypatch: pytest.MonkeyPatch) -> None:
+    import resource
+
+    def high_water(who: int) -> Any:
+        assert who == resource.RUSAGE_SELF
+        return types.SimpleNamespace(ru_maxrss=7 * 1024 + 400)
+
+    monkeypatch.setattr(resource, "getrusage", high_water)
+    assert server._ram_peak_mb() == 7
 
 
 # ---- TriFlow's checkout stays byte-identical -----------------------------------------------------------------
