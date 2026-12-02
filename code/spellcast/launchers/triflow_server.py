@@ -853,13 +853,18 @@ def main() -> int:
         import torch
 
         if not torch.cuda.is_available():
-            print("[spellcast] TriFlow needs an NVIDIA graphics card, and torch sees none.", flush=True)
+            print("[spellcast] TriFlow could not find a GPU through PyTorch.", flush=True)
             return 2
-        capability = torch.cuda.get_device_capability(0)
+        hip = bool(torch.version.hip)
+        capability = None if hip else torch.cuda.get_device_capability(0)
         name = torch.cuda.get_device_name(0)
         total_mb = torch.cuda.get_device_properties(0).total_memory // 2 ** 20
-        backend, shim, gather_scatter = choose_attention(args.attn or os.environ.get("ATTN_BACKEND"), capability,
-                                                         importlib.util.find_spec("xformers") is not None)
+        if hip:
+            backend, shim, gather_scatter = "flash_attn", True, False
+            os.environ.setdefault("FLEX_GEMM_AUTOTUNE_CACHE_PATH", str(Path(sys.prefix) / "flex_gemm.json"))
+        else:
+            backend, shim, gather_scatter = choose_attention(args.attn or os.environ.get("ATTN_BACKEND"), capability,
+                                                             importlib.util.find_spec("xformers") is not None)
         os.environ["ATTN_BACKEND"] = backend
         if backend == "xformers":
             # xformers 0.0.32 accepts flash_attn up to 2.8.2 only and refuses to import otherwise; it uses its own
@@ -869,14 +874,18 @@ def main() -> int:
             import attn_shim
 
             attn_shim.install_flash_attn_shim()
-        gather_scatter = gather_scatter or args.dataflow == "gather_scatter"
+        if hip:
+            from triflow.models import rocm_sparse
+            rocm_sparse.install()
+        gather_scatter = not hip and (gather_scatter or args.dataflow == "gather_scatter")
         if gather_scatter:
             use_gather_scatter()
-        torch_products = spconv_shim.torch_products_where_needed(capability, always=args.spconv == "torch")
+        torch_products = not hip and spconv_shim.torch_products_where_needed(capability, always=args.spconv == "torch")
         attention = "sdpa" if shim and backend == "flash_attn" else backend
         weights = install_weight_cache(lambda line: print(line, flush=True))
-        print(f"[spellcast] Starting TriFlow from {repo} on {args.host}:{args.port}: {name} (sm_{capability[0]}"
-              f"{capability[1]}, {total_mb:,} MB), attention {attention}"
+        arch = "ROCm/flex_gemm" if hip else f"sm_{capability[0]}{capability[1]}"
+        print(f"[spellcast] Starting TriFlow from {repo} on {args.host}:{args.port}: {name} ({arch}, "
+              f"{total_mb:,} MB), attention {attention}"
               + (", torchsparse gather-scatter" if gather_scatter else "")
               + (", spconv's products on torch.mm" if torch_products else "") + ".", flush=True)
         clear_old_work()

@@ -1136,9 +1136,13 @@ def test_the_retopology_submodules_are_pinned() -> None:
                                 "branch": "spellcast3d", "ignore": "untracked", "shallow": "true"}
     assert entries["triflow"] == {"path": "code/triflow", "url": "https://github.com/IgorAherne/triflow.git",
                                   "branch": "spellcast3d", "ignore": "untracked", "shallow": "true"}
-    staged = _git(paths.ROOT, "ls-files", "-s", "--", "code/lato2", "code/triflow").split()
-    assert staged[:2] == ["160000", "fbb1f5a5755e6db8700cf6922fd506830b7cdccd"]
-    assert staged[4:6] == ["160000", "5cf7f00e4f5d5745a1cafbb21ff5d7d28bb4f878"]
+    for name in ("lato2", "triflow"):
+        path = f"code/{name}"
+        mode, commit, kind, entry = _git(paths.ROOT, "ls-files", "-s", "--", path).split()
+        assert (mode, kind, entry) == ("160000", "0", path)
+        assert commit == _git(paths.ROOT, "rev-parse", f"HEAD:{path}").strip()
+        if (paths.ROOT / path / ".git").exists():
+            assert _git(paths.ROOT / path, "rev-parse", "HEAD").strip() == commit
 
 
 @needs_git

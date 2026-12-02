@@ -855,21 +855,29 @@ def main() -> int:
         import torch
 
         if not torch.cuda.is_available():
-            print("[spellcast] LATO.2 needs an NVIDIA graphics card, and torch sees none.", flush=True)
+            print("[spellcast] LATO.2 could not find a GPU through PyTorch.", flush=True)
             return 2
-        capability = torch.cuda.get_device_capability(0)
+        hip = bool(torch.version.hip)
+        capability = None if hip else torch.cuda.get_device_capability(0)
         name = torch.cuda.get_device_name(0)
         total_mb = torch.cuda.get_device_properties(0).total_memory // 2 ** 20
-        attention = choose_attention(args.attn, capability, importlib.util.find_spec("flash_attn") is not None)
-        precision = choose_precision(args.precision, capability)
+        if hip:
+            os.environ["SPARSE_BACKEND"] = "flex_gemm"
+            os.environ.setdefault("TRITON_CACHE_DIR", str(Path(sys.prefix) / "triton-cache"))
+            os.environ.setdefault("FLEX_GEMM_AUTOTUNE_CACHE_PATH", str(Path(sys.prefix) / "flex_gemm.json"))
+            attention = "sdpa"
+            precision = "bf16" if args.precision == "auto" else args.precision
+        else:
+            attention = choose_attention(args.attn, capability, importlib.util.find_spec("flash_attn") is not None)
+            precision = choose_precision(args.precision, capability)
         low_vram = args.low_vram == "on" or (args.low_vram == "auto" and total_mb < LOW_VRAM_MB)
         if attention == "sdpa":
             attn_shim.install_flash_attn_shim()
         stubbed = install_stubs()
-        if spconv_shim.torch_products_where_needed(capability):
+        if not hip and spconv_shim.torch_products_where_needed(capability):
             stubbed.append("spconv's products on torch.mm")
-        print(f"[spellcast] Starting LATO.2 from {repo} on {args.host}:{args.port}: {name} (sm_{capability[0]}"
-              f"{capability[1]}, {total_mb:,} MB), attention {attention}, {precision}, low VRAM "
+        arch = "ROCm/flex_gemm" if hip else f"sm_{capability[0]}{capability[1]}"
+        print(f"[spellcast] Starting LATO.2 from {repo} on {args.host}:{args.port}: {name} ({arch}, {total_mb:,} MB), attention {attention}, {precision}, low VRAM "
               f"{'on' if low_vram else 'off'}" + (f"; stand-ins: {', '.join(stubbed)}" if stubbed else "") + ".",
               flush=True)
         engine = Lato2(repo, models, attention, precision, low_vram)

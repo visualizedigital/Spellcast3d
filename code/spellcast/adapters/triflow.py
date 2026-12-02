@@ -127,7 +127,8 @@ class TriflowAdapter(ToolAdapter):
             # nothing may be written into TriFlow's folder: its bytecode goes into the venv
             "PYTHONPYCACHEPREFIX": str(paths.venv_dir(self.tool_id) / "pycache"),
         }
-        attn = attn_backend(self._gpu.compute_cap if self._gpu else None)
+        card = self._gpu
+        attn = "sdpa" if card and card.amd else attn_backend(card.compute_cap if card else None)
         if attn:
             extra["ATTN_BACKEND"] = attn
         env = paths.clean_env(self.tool_id, extra)

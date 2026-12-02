@@ -319,7 +319,7 @@ def _compute_dtype(q: Any) -> Any:
     20x slower than float32 on a GTX 1080)."""
     import torch
 
-    if q.dtype in (torch.bfloat16, torch.float16) and q.is_cuda:
+    if q.dtype in (torch.bfloat16, torch.float16) and q.is_cuda and not torch.version.hip:
         ok = _BF16_OK.get((q.device, q.dtype))
         if ok is None:
             major = torch.cuda.get_device_capability(q.device)[0]

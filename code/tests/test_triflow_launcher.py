@@ -696,7 +696,10 @@ def test_triflows_checkout_is_byte_identical_to_its_commit(repo: Path) -> None:
     git = _git()
     if git is None:
         pytest.skip("git is not installed")
-    assert _run_git(git, repo, "rev-parse", "HEAD").strip() == TRIFLOW_COMMIT
+    # The port pins its documented changes via the superproject gitlink. A release has no git metadata.
+    expected = (_run_git(git, paths.ROOT, "rev-parse", "HEAD:code/triflow").strip()
+                if (paths.ROOT / ".git").exists() else TRIFLOW_COMMIT)
+    assert _run_git(git, repo, "rev-parse", "HEAD").strip() == expected
     for nested, commit in NESTED.items():
         assert _run_git(git, repo / nested, "rev-parse", "HEAD").strip() == commit
     assert tree_changes(repo, git, ALLOWED_EXTRA) == []
