@@ -62,11 +62,23 @@ def test_hip_plan_pins_the_sdk_launcher_and_local_wheels(amd, monkeypatch, tmp_p
 
 def test_rocm_calibration_does_not_schedule_cuda_steps(amd, monkeypatch, tmp_path):
     record = tmp_path / "calibration.json"
+    monkeypatch.setattr(paths, "PIXAL3D_DIR", tmp_path)
+    monkeypatch.setattr(paths, "venv_dir", lambda _: tmp_path / "venv")
     monkeypatch.setattr(components, "pixal3d_calibration_file", lambda: record)
     assert components.pixal3d_calibration_work()
     assert components.pixal3d_calibration_command(only="spconv") is None
-    record.write_text(json.dumps({"version": components.PIXAL3D_CALIBRATION, "arch": AMD.arch, "card": AMD.name,
-                                  "torch": components.ROCM.torch[0].split("==")[1], "rocm_flex_gemm": {"ok": True}}))
+    old = {"version": components.PIXAL3D_CALIBRATION, "arch": AMD.arch, "card": AMD.name, "complete": True,
+           "torch": components.ROCM.torch[0].split("==")[1], "rocm_flex_gemm": {"ok": True}}
+    record.write_text(json.dumps(old))
+    assert components.pixal3d_calibration_work()
+    record.write_text(json.dumps({**old, "flex_gemm": {}, "triton": {}}))
+    (tmp_path / "autotune_cache.json").write_text("{}")
+    assert components.pixal3d_calibration_work()
+    cache = tmp_path / "venv/triton-cache"
+    cache.mkdir(parents=True)
+    assert components.pixal3d_calibration_work()
+    (cache / "hash").mkdir()
+    (cache / "hash/kernel.hsaco").touch()
     assert components.pixal3d_calibration_work() is None
 
 
@@ -136,7 +148,8 @@ def test_split_legacy_weight_caches_are_reused(tmp_path, monkeypatch):
         assert (upper / name / "weight").samefile(lower / name / "weight")
 
 
-def test_hip_calibration_dispatch_warms_both_decoders_without_weights(monkeypatch, tmp_path):
+@pytest.mark.parametrize("failed_sampler", [True, False])
+def test_hip_calibration_dispatch_warms_both_decoders_without_weights(monkeypatch, tmp_path, failed_sampler):
     # The CLI's import sets Triton and flex_gemm cache paths. Keep those local to this test.
     for name in ("FLEX_GEMM_AUTOTUNE_CACHE_PATH", "TRITON_CACHE_DIR"):
         monkeypatch.setenv(name, str(tmp_path))
@@ -147,18 +160,51 @@ def test_hip_calibration_dispatch_warms_both_decoders_without_weights(monkeypatc
                                                               device=lambda *args: args, __version__="2.11"))
     records = []
     measured = []
-    calibration = SimpleNamespace(save=lambda data: records.append(data) or tmp_path / "record.json")
+    calibration = SimpleNamespace(load=lambda: records[-1] if records else None,
+                                  save=lambda data: records.append(data) or tmp_path / "record.json")
 
-    def measure(device, *, say, grid, drop):
-        measured.append((grid, drop))
-        return {"keys": [1], "summary": "one key"}
+    def measure(device, *, say, grid, drop, fp32_shapes):
+        measured.append((grid, drop, fp32_shapes))
+        return {"keys": list(grid), "summary": "all sizes"}
 
     monkeypatch.setitem(sys.modules, "pixal3d", SimpleNamespace(calibration=calibration))
     monkeypatch.setitem(sys.modules, "pixal3d.modules.sparse.conv", SimpleNamespace(tuning=SimpleNamespace(calibrate=measure)))
     monkeypatch.setitem(entry.__globals__, "_query", lambda *_: pytest.fail("ROCm queried nvidia-smi"))
+    monkeypatch.setitem(entry.__globals__, "_triton", lambda _: {
+        "warmed": {"hi3d": {"error": "compile failed"} if failed_sampler else {"calls": 1}}})
     assert entry(["--only", "spconv"]) == 0 and not measured
-    assert entry(["--version", "3"]) == 0
-    grid, drop = measured[0]
+    assert entry(["--version", "3", "--only", "triton"]) == int(failed_sampler) and not measured
+    assert entry(["--version", "3", "--only", "convolutions"]) == 0
+    grid, drop, fp32_shapes = measured[0]
     assert (1024, 4096) in grid and (1056, 1056) in grid and drop is False
-    assert records[0]["complete"] and records[0]["arch"] == AMD.arch
-    assert "flex_gemm" not in records[0]  # partial warm-up keeps on-demand tile selection
+    assert len(grid) == 23 and len(fp32_shapes) == 10 and (128, 40) in fp32_shapes
+    assert records[-1]["complete"] == (not failed_sampler) and records[-1]["arch"] == AMD.arch
+    assert "flex_gemm" in records[-1] and records[-1]["triton"] == records[0]["triton"]
+    assert entry(["--version", "3"]) == int(failed_sampler)
+
+
+@pytest.mark.parametrize(("hip", "borrowed_split"), [("7.13", 1), (None, 4)])
+def test_calibrated_lookup_preserves_exact_splits_and_matches_tile_dtype(monkeypatch, hip, borrowed_split):
+    # Exercise the runtime lookup without loading torch or either decoder.
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(version=SimpleNamespace(hip=hip)))
+    module = runpy.run_path(str(paths.PIXAL3D_DIR / "pixal3d/modules/sparse/conv/tuning.py"))
+    module["_grid_cache"]["grid"] = {(128, 128, 27): {17}}
+    cache = module["NearestCache"]({"(2^17, 128, 128, 27)": {"SPLITK": 4}}, "splitk")
+    assert cache["(2^17, 128, 128, 27)"]["SPLITK"] == 4
+    key = "(2^21, 128, 128, 27)"
+    assert key in cache and cache[key] == {"SPLITK": borrowed_split}
+    tile_key = (17, 128, 128, 27, False, "torch.float16")
+    tiles = module["NearestCache"]({str(tile_key): "half"}, "masked")
+    assert str((21, *tile_key[1:])) in tiles
+    float_key = (21, 128, 128, 27, False, "torch.float32")
+    assert str(float_key) not in tiles
+    tiles[str((17, *float_key[1:]))] = "float"
+    assert str(float_key) in tiles and tiles[str(float_key)] == "float"
+
+
+def test_calibration_accounts_for_the_wider_vae_tensors(monkeypatch):
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(float16="fp16"))
+    conv = runpy.run_path(str(paths.PIXAL3D_DIR / "pixal3d/modules/sparse/conv/calibrate_conv.py"))
+    # Two million rows at this Hi3D width fit the install's limit only in half precision.
+    assert conv["rows_for"](21, 128, 40, 32, 2) is not None
+    assert conv["rows_for"](21, 128, 40, 32, 4) is None

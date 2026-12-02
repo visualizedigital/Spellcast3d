@@ -848,10 +848,15 @@ def pixal3d_calibration_work(gpu_info: gpu.GpuInfo | None = None,
     if info.amd:
         # rocminfo and torch can spell the card name or UUID differently. The kernels belong to
         # the gfx target and torch build. A failed warm-up tunes on demand until explicitly retried.
-        if (record.get("arch") == info.arch and "rocm_flex_gemm" in record
+        if (record.get("arch") == info.arch and "flex_gemm" in record and "triton" in record
                 and record.get("torch") == ROCM.torch[0].partition("==")[2]):
+            if record.get("complete") and not (
+                (paths.PIXAL3D_DIR / "autotune_cache.json").is_file()
+                and next((paths.venv_dir(paths.PIXAL3D) / "triton-cache").glob("*/*.hsaco"), None)
+            ):
+                return "its ROCm kernel cache needs to be rebuilt"
             return None
-        return "its sparse convolutions are warmed for this ROCm graphics card"
+        return "its sampler and decoder kernels are warmed for this ROCm graphics card"
     here = cards if cards is not None else (_cards() or (info,))
     recorded = _uuid_key(record.get("card_uuid"))
     if recorded and any(getattr(c, "uuid", "") for c in here):
