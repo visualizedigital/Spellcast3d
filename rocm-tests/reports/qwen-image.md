@@ -103,6 +103,21 @@ The hub check enqueues the real job, polls for completion, checks its chosen can
 
 The deselected masked-edit test also failed in the broader run and against the unmodified launcher from `HEAD` under the pinned Pillow 12.3.0. Its sampled RGB was (246, 216, 43) against (250, 220, 40) in the port. The other failure was the unrelated Linux parent-death test, which passed on an isolated retry. Logs are under `projects/gpu-jobs/qwen/`, including `focused-tests.log`, `final-tests.log`, `test-baseline.log`, `test-lifeline.log`, `build-final.log`, `reinstall.log`, `abi.log` and `offloading.log`.
 
+### Linux bench regression
+
+The ROCm adapter correctly selected `sdcpp/hip` on AMD. The bench tests created only the CUDA directory, `sdcpp`, and left card detection to the host. Running the original tests from two isolated `git archive` snapshots with a simulated RX 9070 XT exposed two earlier fixture issues as well.
+
+| Linux bench setup | At `938a660` (passed / failed) | At `c3dc589` (passed / failed) |
+|---|---:|---:|
+| Test config requests Q5, checkout has only Q4 | 19 / 9 | 16 / 12 |
+| Same config, Q5 filename supplied | 25 / 3 | 16 / 12 |
+
+At `938a660`, six pinning cases stopped at the missing Q5 denoiser. Three engine-override cases expected only `PATH` to change, although the Linux bench also prepended the override to `LD_LIBRARY_PATH`. With Q5 supplied at `c3dc589`, all twelve reached the adapter and failed on the missing HIP directory.
+
+`code/tests/test_qwen_bench.py` now runs those twelve cases against both engine layouts on Linux. It supplies the configured model filename, uses the real model-presence and launch code, and checks the entire override environment including library order and the HIP SDK path. Only test fixtures and assertions changed. From `code/`, `venvs/hub/bin/python -m pytest -q tests/test_qwen_bench.py` passed **40/40** in an isolated tree with no installed models. The six Qwen test files together had 151 passes and 91 skips.
+
+In a broader run, 39 top-level test files produced 490 passes, 521 skips and seven failures. All seven reproduced independently of the bench tests (one in `test_config.py`, two in `test_profiling.py`, three in `test_release_contents.py` and one in `test_web.py`). The excluded `test_hi3d.py` imports `msvcrt` through `test_install_and_adapters.py`.
+
 ## Installed model files
 
 All 16 entries from the default `Qwen.manifest` were checked against their SHA-256 and byte length under `models/qwen-image/`. `projects/gpu-jobs/qwen/model-pins.tsv` records the individual files and digests.

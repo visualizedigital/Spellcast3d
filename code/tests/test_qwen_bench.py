@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from spellcast import config, paths, procman
+from spellcast import config, gpu, paths, procman
 from spellcast.adapters import qwen
 from spellcast.adapters.base import LaunchSpec
 from spellcast.adapters.qwen import QwenAdapter
@@ -41,6 +41,26 @@ def own_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     file.write_bytes(ARTISTS.encode("utf-8"))
     monkeypatch.setenv("SPELLCAST_CONFIG", str(file))
     return file
+
+
+@pytest.fixture(params=("cuda", "hip") if sys.platform == "linux" else ("cuda",))
+def installed_engine(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Simulate one card, its installed engine layout and the Turbo size requested by own_config."""
+    root = tmp_path / "sdcpp"
+    if request.param == "hip":
+        card = gpu.GpuInfo(0, "RX 9070 XT", 12.0, 16384, None, "rocm", vendor="amd", arch="gfx1201")
+        engine = root / "hip"
+    else:
+        card = gpu.GpuInfo(0, "RTX 4060 Ti", 8.9, 16384, 0, "570.00")
+        engine = root
+    engine.mkdir(parents=True)
+    monkeypatch.setattr(gpu, "query_gpus", lambda: [card])
+    monkeypatch.setattr(paths, "QWEN_SDCPP", root)
+    models = tmp_path / "models"
+    models.mkdir()
+    (models / "qwen-image-2.1-turbo-Q5_K_M.gguf").touch()  # run_bench checks the configured file before spawn
+    monkeypatch.setattr(paths, "MODELS_QWEN", models)
+    return engine
 
 
 def test_the_arguments() -> None:
@@ -115,9 +135,10 @@ def test_the_config_copy_is_the_file_in_use_with_the_switches(tmp_path: Path, ow
                                              ("torch", paths.PACKAGE / "profiling" / "qwen_profiled.py"),
                                              ("python+sync", paths.PACKAGE / "profiling" / "qwen_profiled.py")])
 def test_the_launch_is_the_hubs_but_for_the_projects_folder(tmp_path: Path, own_config: Path, profile: str,
-                                                            script: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(paths, "QWEN_SDCPP", tmp_path / "sdcpp")
-    (tmp_path / "sdcpp").mkdir()
+                                                            script: Path, installed_engine: Path,
+                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    inherited_libs = str(tmp_path / "system-libs")
+    monkeypatch.setenv("LD_LIBRARY_PATH", inherited_libs)
     folder = tmp_path / "bench"
     folder.mkdir()
     copy, _seen = bench.write_config_copy(folder, bench.switches_for(profile))
@@ -129,32 +150,37 @@ def test_the_launch_is_the_hubs_but_for_the_projects_folder(tmp_path: Path, own_
     assert hub.argv[at] == str(paths.PROJECTS) and spec.argv[at] == str(folder)
     assert spec.argv[:at] + spec.argv[at + 1:] == hub.argv[:at] + hub.argv[at + 1:]
     assert "--quality" in spec.argv and spec.argv[spec.argv.index("--quality") + 1] == "Q5_K_M"   # the file's size
-    # --sdcpp DIR: an engine folder under test instead of the installed one (the launch's --sdcpp, its working
-    # folder and the head of its PATH), nothing else changed
+    # --sdcpp also puts the alternate engine first on the Linux loader's search path.
     other = tmp_path / "other-engine"
     other.mkdir()
     test = bench.server_launch(7790, {"ports": {}}, folder, copy, (), other)
     assert test.argv[test.argv.index("--sdcpp") + 1] == str(other) and str(test.cwd) == str(other)
-    assert test.env["PATH"].split(os.pathsep)[0] == str(other)
-    assert test.env["PATH"].split(os.pathsep)[1:] == spec.env["PATH"].split(os.pathsep)[1:]
-    assert spec.env["PATH"].split(os.pathsep)[0] == str(paths.QWEN_SDCPP) == str(spec.cwd)
+    head, *tail = spec.env["PATH"].split(os.pathsep)
+    assert head == str(installed_engine) == str(spec.cwd)
     at = test.argv.index("--sdcpp") + 1
+    assert spec.argv[at] == str(installed_engine)
     assert test.argv[:at] + test.argv[at + 1:] == spec.argv[:at] + spec.argv[at + 1:]
-    assert {k: v for k, v in test.env.items() if k != "PATH"} == {k: v for k, v in spec.env.items() if k != "PATH"}
+    expected_env = {**spec.env, "PATH": os.pathsep.join([str(other), *tail])}
+    if os.name != "nt":
+        libs = [str(installed_engine)]
+        if installed_engine != paths.QWEN_SDCPP:
+            libs.append(str(installed_engine / "rocm/lib"))
+        assert spec.env["LD_LIBRARY_PATH"] == os.pathsep.join([*libs, inherited_libs])
+        expected_env["LD_LIBRARY_PATH"] = os.pathsep.join([str(other), *libs, inherited_libs])
+    assert test.env == expected_env
     assert (spec.cwd, spec.env, spec.ready_timeout) == (hub.cwd, hub.env, hub.ready_timeout)
 
 
 def test_the_launchers_switches_are_added_only_when_asked(tmp_path: Path, own_config: Path,
-                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+                                                         installed_engine: Path) -> None:
     """--pin and --prefix-cache go to the server as its own switches, at the end of the hub's launch; not given, the
     launch is the hub's (the launcher decides). The launcher knows every one of them."""
-    monkeypatch.setattr(paths, "QWEN_SDCPP", tmp_path / "sdcpp")
-    (tmp_path / "sdcpp").mkdir()
     folder = tmp_path / "bench"
     folder.mkdir()
     copy, _seen = bench.write_config_copy(folder, bench.switches_for("none"))
     assert bench.launcher_switches(bench.parse_args([])) == []
     plain = bench.server_launch(7790, {"ports": {}}, folder, copy)
+    assert plain.cwd == installed_engine
     for given, extra in ((["--pin", "off"], ["--pin", "off"]), (["--prefix-cache", "q8_0"], ["--prefix-cache", "q8_0"]),
                          (["--prefix-cache", "f16", "--pin", "on"], ["--pin", "on", "--prefix-cache", "f16"]),
                          (["--pin", "auto", "--prefix-cache", "auto"], ["--pin", "auto", "--prefix-cache", "auto"]),
@@ -178,14 +204,13 @@ def test_the_launchers_switches_are_added_only_when_asked(tmp_path: Path, own_co
 
 @pytest.mark.parametrize("theirs", ["diffusion", "all"])
 def test_pin_decides_over_a_variable_of_the_benchs_own_shell(theirs: str, tmp_path: Path, own_config: Path,
+                                                            installed_engine: Path,
                                                             monkeypatch: pytest.MonkeyPatch) -> None:
     """Review finding: with SD_PIN_PARAMS set in the developer's shell the hub's launch passes it on and the launcher
     leaves a set one as it is, so --pin off and --pin on both ran pinned while the bench said "--pin off". With --pin
     the bench's launch is without the variable (the launcher then does what the switch says); without --pin the
     launch stays the hub's, the variable included."""
     assert bench.PIN_ENV == launcher.PIN_ENV == "SD_PIN_PARAMS"
-    monkeypatch.setattr(paths, "QWEN_SDCPP", tmp_path / "sdcpp")
-    (tmp_path / "sdcpp").mkdir()
     folder = tmp_path / "bench"
     folder.mkdir()
     copy, _seen = bench.write_config_copy(folder, bench.switches_for("none"))
@@ -193,6 +218,7 @@ def test_pin_decides_over_a_variable_of_the_benchs_own_shell(theirs: str, tmp_pa
     monkeypatch.setattr(launcher, "total_ram_mb", lambda: 31_909)
     monkeypatch.setattr(launcher, "free_ram_mb", lambda: 27_909)        # a quiet PC, whatever this one is busy with
     plain = bench.server_launch(7790, {"ports": {}}, folder, copy)
+    assert plain.cwd == installed_engine
     assert plain.env[bench.PIN_ENV] == theirs == QwenAdapter().launch_spec(7790, {"ports": {}}).env[bench.PIN_ENV]
     others = {name: value for name, value in plain.env.items() if name != bench.PIN_ENV}
     # auto on the 32 GB PC: the text encoder's weights page-locked too (PIN_TEXT_MIN_RAM_MB)
@@ -242,7 +268,7 @@ def test_what_the_bench_says_about_the_shells_variable() -> None:
 ])
 def test_the_bench_starts_the_server_as_it_says_about_the_pin(given: list[str], shell: str | None, starts: bool,
                                                               says: list[str], tmp_path: Path, own_config: Path,
-                                                              monkeypatch: pytest.MonkeyPatch,
+                                                              installed_engine: Path, monkeypatch: pytest.MonkeyPatch,
                                                               capsys: pytest.CaptureFixture[str]) -> None:
     """The real run_bench up to the server's start (a fake that keeps the environment it was given and ends the
     bench): what it prints about --pin and the shell's SD_PIN_PARAMS is what the server gets."""
@@ -250,8 +276,6 @@ def test_the_bench_starts_the_server_as_it_says_about_the_pin(given: list[str], 
     python.write_bytes(b"")
     folder = tmp_path / "bench"
     monkeypatch.setattr(paths, "venv_python", lambda venv_id: python)
-    monkeypatch.setattr(paths, "QWEN_SDCPP", tmp_path / "sdcpp")
-    (tmp_path / "sdcpp").mkdir()
     monkeypatch.setattr(bench, "PROFILING_ROOT", tmp_path / "profiling")
     monkeypatch.setattr(bench, "bench_folder", lambda: folder.mkdir() or folder)
     monkeypatch.setattr(bench, "SettingsStore", lambda: SimpleNamespace(get=lambda: {"ports": {paths.QWEN: 7790}}))
@@ -274,6 +298,7 @@ def test_the_bench_starts_the_server_as_it_says_about_the_pin(given: list[str], 
     captured = capsys.readouterr()
     assert captured.err.strip() == "qwen_bench: the test ends here"
     [(argv, env)] = started
+    assert argv[argv.index("--sdcpp") + 1] == str(installed_engine)
     assert (bench.PIN_ENV in env) == starts and (not starts or env[bench.PIN_ENV] == shell)
     assert argv[argv.index("--projects-root") + 1] == str(folder)
     extra = bench.launcher_switches(bench.parse_args(given))
