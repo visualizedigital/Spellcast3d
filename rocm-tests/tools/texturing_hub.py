@@ -155,11 +155,14 @@ def exercise(client, run, mode, report):
         assert report["txt2img"]["sha256"] != report["img2img"]["sha256"]
         return
 
-    with REF.open("rb") as image:
-        call(client, "POST", url + "/images/upload", files={"file": ("bunker.png", image, "image/png")})
     with MESH.open("rb") as mesh:
         prop = call(client, "POST", url + "/mesh/import", files={"files": ("bunker.glb", mesh, "model/gltf-binary")})
     high = prop["mesh"]["glb"]
+    with REF.open("rb") as image:
+        prop = call(client, "POST", url + "/images/upload", files={"file": (REF.name, image, "image/png")})
+    reference = prop["images"]["chosen"]
+    assert (folder / reference).read_bytes() == REF.read_bytes() and prop["mesh"]["glb"] == high
+    report["reference"] = reference
     call(client, "PATCH", url, json={"retopo": {"settings": {"method": "imesh", "sizes": [2]}},
                                      "omnitexture": {"settings": {"chosen": True, "detail": "detailed"}}})
     if mode == "texture":
@@ -171,6 +174,8 @@ def exercise(client, run, mode, report):
         assert all((folder / p).is_file() for p in omni["views"] + omni["projected"])
         assert stats.get("detail_seconds", 0) > 0 and len(omni["steps"]) >= 2, omni
         assert any(folder.glob("omnitexture/**/detailed.png")), omni
+        requests = [json.loads(p.read_text()) for p in folder.glob("omnitexture/**/request.json")]
+        assert requests and all(f"picture 2: prop: {reference}" in q["pictures"] for q in requests), requests
         high = omni["glb"]
         report.update(omnitexture=str(folder / high), omni_stats=stats)
     prop = stage(client, name, pid, "retopo", {}, report)

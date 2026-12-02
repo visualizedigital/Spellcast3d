@@ -1,6 +1,6 @@
 # Texturing on the RX 9070 XT
 
-Reviewed 2026-12-01. **The hub imported the real Pixal3D bunker, retopologized it, baked its existing materials at 1024² and exported GLB, FBX and OBJ on Linux.** The GPU painting, detail and Forge generation runs await the host. A CPU render of this control is in `projects/gpu-jobs/texturing/cpu-u8qwv7dr/bunker-projection.png`. It shows the original bunker colours.
+Reviewed 2026-12-01. **Forge image generation, both detail networks and the 4096² UV rebake passed on the RX 9070 XT.** The first full GPU painting run exposed an imported-model reference bug. A corrected CPU replay reached all three exports. A real painted GPU export is pending. The CPU render at `projects/gpu-jobs/texturing/cpu-u8qwv7dr/bunker-projection.png` shows the original bunker colours.
 
 ## Which engine does the work
 
@@ -82,6 +82,18 @@ A second scratch hub repeated retopo, Projection and all three exports. Its bake
 
 ## Host verification
 
+The first GPU runs used the following scratch directories under `projects/gpu-jobs/texturing/`.
+
+| Run | Measured result | Artifacts |
+|---|---|---|
+| HIP wheels and detail | 4.78 s total to rebake the bunker and render four views. Atlas 4096², 10,832,891 covered texels, mean absolute error 0.000336 on the 0–255 scale. MoSR enlarged the reference in 6.72 s and SeedVR2 in 139.92 s. | `engines.bRuWV5/{bunker,upscaled,detailed}/` |
+| Forge | The top-level installer verified ROCm in the prepared venv in 5 s. The hub's 512² txt2img and img2img jobs finished in 30.11 s and 1.01 s. Both images passed the checks and the Forge log selected PyTorch cross-attention. The wrapper then exited 127 because the host lacked `rg`. The manager changed its log checks to GNU grep. | `forge.wsflOA/{result.json,txt2img.png,img2img.png}` |
+| Omni-Texture | Qwen loaded Turbo on ROCm0 and reported the albedo add-on ready. The first painting request failed to decode `mesh/import_001/bunker.glb` as an example image. The saved prop had the correct chosen PNG. | `texture.wL7wFA/{result.json,code/logs/qwen.log}` |
+
+The cause was in `projects.made_from_one_picture()` and `adapters/omnitexture.own_views()`. A generated mesh's source can name its input picture. An imported mesh's source names the uploaded 3D file for material remapping. The fix preserves that import record and uses the prop's current pictures, including when a previous generated mesh left files in `mesh/views/`. Three regression cases cover current and legacy import records. The hub driver also verifies the uploaded PNG bytes and the recorded picture 2 of each painting request.
+
+The corrected CPU replay used the real scratch hub, two sheets at the default camera settings, eight projected views, detail recomposition, retopo, Projection, and GLB/FBX/OBJ export. Only the Qwen painting/albedo and SeedVR2 network outputs were substituted. Both sheet requests decoded `images/upload_001.png` and the exported GLB matched the bake made from `ot_002/omnitexture.glb`. All three jobs returned zero errors and warnings. Evidence is in `cpu-replay-1ej5cdqr/result.json` and `cpu-replay-1ej5cdqr/code/logs/qwen.log`.
+
 Invoke each command under the shared lock. The wrapper makes a fresh directory per attempt under `projects/gpu-jobs/texturing/` and tees the console to its `host.log`. A failure exits nonzero and preserves per-tool logs. Each hub uses scratch installation state and projects. The Forge job also invokes the production `code/install.py --only forge --yes` on the prepared, dedicated Forge venv, checks the recorded state, and writes `forge-install.log`. Installation starting from an empty venv through that entry point remains unverified.
 
 ```bash
@@ -96,6 +108,6 @@ flock /home/ryan/spellcast3d-rocm/.gpu.lock /home/ryan/spellcast3d-rocm/rocm-tes
 | `forge` | The Forge venv computes SDPA on gfx1201 and passes the production installer. The hub renders distinct 512² txt2img and img2img pictures from the same scratch checkpoint. Its Forge log must select PyTorch cross-attention. | 2–10 min |
 | `texture` | The hub paints the bunker through Qwen Turbo and albedo, applies SeedVR2, bakes the result and exports all formats. Checks the active source mesh and saves separate Omni-Texture and exported renders. | 10–45 min |
 
-The Qwen worker's HIP library is present at `code/venvs/qwen/sdcpp/hip/libstable-diffusion.so`. The sandbox has no host GPU or user systemd bus. The scoped commands above need the host. Timings for these three jobs, their rendered results, and visual parity against NVIDIA's expected workflow remain open.
+The Qwen worker's HIP library is present at `code/venvs/qwen/sdcpp/hip/libstable-diffusion.so`. The outstanding hub run is `texture`. The scoped GPU commands need the host.
 
 The manager should include the Forge hunks in `code/spellcast/gpu.py`, `code/spellcast/install/components.py` and `code/tests/test_rocm_install.py` during integration. All three have simultaneous edits for other stages. The manager also owns the superproject pointer to `code/forge`.

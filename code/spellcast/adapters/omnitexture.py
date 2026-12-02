@@ -636,7 +636,8 @@ def own_views(ctx: StageContext, prop: Mapping[str, Any]) -> list[tuple[str, Pat
     else the pictures of its views (a model of the artist's own has no mesh/views), else its chosen picture."""
     images = prop.get("images") or {}
     alone = projects.made_from_one_picture(dict(prop))
-    views = [] if alone else sorted((ctx.prop_dir / "mesh" / "views").glob("*.png"))
+    imported = (prop.get("mesh") or {}).get("imported") not in (None, False)
+    views = [] if alone or imported else sorted((ctx.prop_dir / "mesh" / "views").glob("*.png"))
     if views:
         return [(path.stem.partition("_")[2], path) for path in views]
     chosen = alone or images.get("chosen")

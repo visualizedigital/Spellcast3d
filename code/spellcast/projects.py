@@ -1052,7 +1052,10 @@ def mesh_source(images: dict[str, Any]) -> str | None:
 def made_from_one_picture(prop: dict[str, Any]) -> str | None:
     """The picture the prop's 3D model was made from, when it was made from one alone (mesh.source names it); None
     for a model made from views and for one that says nothing of it (the artist's own)."""
-    source = (prop.get("mesh") or {}).get("source")
+    mesh = prop.get("mesh") or {}
+    if mesh.get("imported") not in (None, False):
+        return None  # source is the uploaded model used for material remapping
+    source = mesh.get("source")
     return source if isinstance(source, str) and not source.startswith(VIEWS_SOURCE) else None
 
 
