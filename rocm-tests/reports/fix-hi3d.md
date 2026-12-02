@@ -188,3 +188,47 @@ All models are local. Model download size is **0 GB**. Two complete dumps take a
 ```sh
 /usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock env PYTHONPATH=/home/ryan/spellcast3d-rocm/code/hi3d /home/ryan/spellcast3d-rocm/code/venvs/pixal3d/bin/python -c 'import torch; from sparc3d.nn import fused; assert torch.version.cuda and not torch.version.hip; ok, why = fused.check(torch.device("cuda")); print(ok, why); raise SystemExit(int(not ok))'
 ```
+
+---
+
+## Round 2
+
+The optional CUDA flex convolution again matches Hi3D `03695b6` on the reviewer's cancellation fixture. Worker H's installer now calls `sparc3d.ops.triton.row_product.warm_row_products(device)` and records its return value in `hi3d_row_product`. CPU checks passed for both fixes. The table distinguishes these checks from the earlier RX field verification.
+
+| Round 3 finding | Implementation | CPU result |
+|---|---|---|
+| 3 · CUDA flex selection | `streamed.py:570` passes the whole-level decision only on HIP. On non-HIP builds, each slab chooses flex or chunking using its own byte count. | An 18-row level crosses the 72-byte test threshold. Its 12-row halo window selects ordinary flex, under both the explicit override and the missing-spconv fallback. |
+| 3 · CUDA flex arithmetic | `sparse_backend.py:451` restores all neighbor columns, 250,000-row chunks, unpadded GEMMs, ascending offset accumulation and final bias on non-HIP builds. HIP retains the center/mirror reduction and 65,536-row chunks. | All 18 rows match the field captured from `03695b6`. The interior row is **1.0** on the CUDA branch and **0.0** on HIP. The original default GEMM heights are 10, 12, 15 and 18. |
+| 6 · HIP product warm-up | `row_product.py:52` uses `spconv_tuning.shapes()` to enumerate the shipped weights on the meta device and launches the production product with its 27-offset weight stride. | **32 launches** use 32 rows each across 10 FP32 decoder and 6 FP16 transformer shapes, two input address ranges per shape. The CPU test observes the launch arguments after `RowProduct.forward` prepares the operands. |
+
+The extra address range matters on gfx1201. The installed Triton AMD backend checks the storage behind a tensor view when choosing 32-bit buffer addressing. The archived 12,288 MiB decode used both variants of the 128→40 product. The warm-up passes the same tiny tile twice, using Triton's `ptr_range()` protocol on the second launch to exercise the wide-address version. The largest calibration weight allocation is under 58 MiB. The kernel and the RX arithmetic verified on `712829c` are unchanged.
+
+### CPU verification
+
+- The Hi3D suite passed **9/9**, including a second run with `torch.version.hip=None` as the process default. The bisection suite passed **3/3** and the launcher attention hook passed **1/1**. The new cases are in `code/hi3d/tests/test_review_regressions.py:57` and `:180`. The bisection fixture now selects the HIP chunk limit explicitly.
+- A separate direct comparison loaded the production convolution from `git show 03695b6:sparc3d/ops/sparse_backend.py`. On 47 unordered points, FP16/FP32/FP64 input features and two chunk sizes, all six comparisons matched bitwise for output, cache reuse, input gradients and parameter gradients.
+- Six CPU preflights exercised the RX verifier. It accepted hits for all archived product variants. It rejected a stale calibration receipt, a compile, an unrecorded hit, a missing wide-address variant and an empty event stream.
+
+```sh
+env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=code/hi3d code/venvs/pixal3d/bin/python -B -m unittest discover -s code/hi3d/tests -v
+env OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 code/venvs/pixal3d/bin/python -B code/tests/test_hi3d_bisection.py -v
+code/venvs/pixal3d/bin/python -B rocm-tests/tools/attn_hi3d_test.py -v
+```
+
+### GPU acceptance
+
+Worker H's shared installer batch runs a cold calibration, a warm calibration and a fresh 8,192 MiB bunker replay. After that batch succeeds, run the 12,288 MiB case below. It takes about **1–2 minutes**, reuses the recorded binaries and checks all three product variants observed at this budget. It writes `job.log`, source hashes and `result.json` under `projects/gpu-jobs/fix-hi3d/cache-replay.*/`. It keeps the decoded field in memory. Model download size is **0 GB**.
+
+```sh
+/usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /usr/bin/systemd-run --user --scope -q -p MemoryMax=25G -p MemorySwapMax=0 /home/ryan/spellcast3d-rocm/rocm-tests/tools/hi3d_fix_job.sh cache-replay
+```
+
+The replay requires the frozen latent's checksum, 6,602,160 decoded rows, positive receipt-backed cache hits for the two widths and both observed address ranges, and **zero new product compilations**. An explicit installer receipt can be supplied with `--receipt`. [Replay probe](../tools/hi3d_row_cache.py)
+
+On the eventual RTX running the fork's CUDA venv, this command forces `SPARC3D_SPARSE_BACKEND=flex_gemm`, compares the real large-path CUDA output with the 18 historical rows, then checks the actual ordinary flex kernel on a below-threshold slab. Allow about **1 minute** warm, longer for a cold CUDA flex cache. Output goes to `projects/gpu-jobs/fix-hi3d/cuda-flex.*/job.log`.
+
+```sh
+/usr/bin/flock /home/ryan/spellcast3d-rocm/.gpu.lock /usr/bin/systemd-run --user --scope -q -p MemoryMax=25G -p MemorySwapMax=0 /home/ryan/spellcast3d-rocm/rocm-tests/tools/hi3d_fix_job.sh cuda-flex
+```
+
+Both hardware results for this round are pending. The manager owns the Hi3D gitlink. Future publication needs the updated Hi3D source and matching parent pin.

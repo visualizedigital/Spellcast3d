@@ -6,7 +6,7 @@ root=$(cd -- "$tools/../.." && pwd)
 jobs="$root/projects/gpu-jobs/fix-hi3d"
 gpu="$root/code/venvs/pixal3d/bin/python"
 hub="$root/code/venvs/hub/bin/python"
-case ${1:-} in capture|replay|drone|verify|bisect) mode=$1 ;; *) exit 2 ;; esac
+case ${1:-} in capture|replay|drone|verify|bisect|cache-replay|cuda-flex) mode=$1 ;; *) exit 2 ;; esac
 mkdir -p "$jobs"
 run=$(mktemp -d "$jobs/$mode.XXXXXX")
 echo "$run"
@@ -18,6 +18,36 @@ unset SPARC3D_SPARSE_BACKEND PIXAL3D_HI3D_INT8_ATTN SPELLCAST_HI3D_CODE PYTHONPA
 sha256sum code/hi3d/sparc3d/{models/autoencoders/streamed,ops/sparse_backend,ops/triton/row_product,nn/fused,nn/sparse/attention/backend}.py \
     >"$run/hi3d.sha256"
 case "$mode" in
+    cuda-flex)
+        export SPARC3D_SPARSE_BACKEND=flex_gemm PYTHONPATH="$root/code/hi3d:$root/code/hi3d/tests"
+        "$gpu" - <<'PY'
+import torch
+from unittest.mock import patch
+from test_review_regressions import cancellation_fixture, sparse, streamed
+
+assert torch.version.cuda and not torch.version.hip and sparse.backend() == "flex_gemm"
+with torch.no_grad(), patch.object(sparse, "_SPCONV_INT32_BYTE_LIMIT", 72):
+    coords, feats, conv = cancellation_fixture()
+    field = streamed.sparse_conv(conv.cuda(), feats.cuda(), coords.cuda(), 6, large=False).cpu()
+    expected = feats.new_tensor([2**26, 1, 1] * 5 + [2**26, 0, 0])
+    assert torch.equal(field.flatten(), expected)
+    print(torch.cuda.get_device_name(), "18/18 CUDA flex rows match 03695b6")
+with torch.no_grad(), patch.object(sparse, "_SPCONV_INT32_BYTE_LIMIT", 18 * 32 * 4):
+    small = sparse.Conv3d(32, 32, 3, bias=False).cuda()
+    small.weight.zero_()
+    small.weight[:, 1, 1, 1, :].copy_(torch.eye(32, device="cuda"))
+    rows = torch.arange(12 * 32, device="cuda", dtype=torch.float32).reshape(12, 32)
+    with patch.object(small, "_flex", wraps=small._flex) as called:
+        out = streamed.sparse_conv(small, rows, coords[:12].cuda(), 6, large=True)
+        called.assert_called_once()
+    assert torch.equal(out, rows)
+    print("The 12-row slab used the CUDA flex kernel and returned the identity field")
+PY
+        ;;
+    cache-replay)
+        sha256sum -c "$jobs/frozen/latent.sha256"
+        "$gpu" "$tools/hi3d_row_cache.py" "$run" "${@:2}"
+        ;;
     verify)
         product_status=0
         replay_status=0

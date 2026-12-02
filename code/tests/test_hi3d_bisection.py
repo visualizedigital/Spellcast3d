@@ -97,6 +97,7 @@ class BisectTests(unittest.TestCase):
             self.assertEqual(job.compare_rows(rows, 0, slabs, run, "input")["different_elements"], 1)
 
     @torch.inference_mode()
+    @patch.object(torch.version, "hip", "7.13")
     def test_actual_center_mirrors_halo_and_deliberately_missing_neighbor(self):
         coords = torch.cartesian_prod(torch.arange(5), torch.arange(3), torch.arange(3)).int()
         x = torch.arange(len(coords), dtype=torch.float16)[:, None].expand(-1, 2).contiguous()
@@ -104,7 +105,7 @@ class BisectTests(unittest.TestCase):
         conv.weight.fill_(1.)
         conv.bias.fill_(1.)
         p = dict(row=22, channel=1, high_slab=0, low_slab=0)
-        with tempfile.TemporaryDirectory() as tmp, patch.object(conv, "CHUNK_ROWS", 8):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(conv, "HIP_CHUNK_ROWS", 8):
             run = Path(tmp)
             for budget, side, start in [(12288, "high", 0), (8192, "low", 9)]:
                 prefix = dict(resolution=5, slabs=[dict(id=0, window=(start, len(x)))])
