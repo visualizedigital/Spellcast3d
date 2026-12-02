@@ -29,6 +29,12 @@ import detail_seedvr2 as sv  # noqa: E402
 import detail_worker as dw  # noqa: E402
 
 
+def test_mosr_uses_fp16_on_hip_without_reading_an_nvidia_capability(monkeypatch):
+    monkeypatch.setattr(torch.version, "hip", "7.13")
+    monkeypatch.setattr(torch.cuda, "get_device_capability", lambda: pytest.fail("queried an NVIDIA SM"))
+    assert dw.half_precision()
+
+
 def test_the_hub_and_the_program_agree_on_the_kinds_the_scale_and_the_file() -> None:
     assert set(dw.KINDS) == set(omnitexture_detail.NETWORKS) and dw.SCALE == omnitexture.DETAIL_SCALE
     assert (dw.UPSCALER,) == omnitexture_detail.NETWORKS[dw.UPSCALED].files == (models.DETAIL_UPSCALER,)

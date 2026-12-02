@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import contextlib
 import importlib
+import importlib.metadata
 import json
 import os
 import re
@@ -40,8 +41,10 @@ import traceback
 from pathlib import Path
 from typing import Any
 
-# SeedVR2's runner sets this when it is imported; it must be set before torch is (else the process crashes).
-os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "backend:cudaMallocAsync")
+# The runner sets cudaMallocAsync on import. Select the allocator before importing torch,
+# including when the same worker prepares MoSR first and loads SeedVR2 later.
+_hip_wheel = "+rocm" in importlib.metadata.version("torch")
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "backend:native" if _hip_wheel else "backend:cudaMallocAsync")
 
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
@@ -128,8 +131,9 @@ class Upscaler(nn.Module):
 
 
 def half_precision() -> bool:
-    """Whether the card computes right, and faster, in half precision: an RTX card (the GTX 16xx make NaNs of it,
-    the GTX 10xx are slower in it)."""
+    """Use FP16 on the supported Radeon and RTX cards. GTX 16xx cards can produce NaNs and 10xx cards are slower."""
+    if torch.version.hip:
+        return True
     return torch.cuda.get_device_capability()[0] >= 7 and "GTX" not in torch.cuda.get_device_name().upper()
 
 
