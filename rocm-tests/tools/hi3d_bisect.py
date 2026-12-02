@@ -307,7 +307,7 @@ def first_change(a, b, center):
     return dict(operation="bias-or-output-cast" if a["replay_bits"] != b["replay_bits"] else "equal")
 
 
-def slot_control(folder, prefix, probe, change, conv, device):
+def slot_control(folder, prefix, probe, change, conv, device, product=None):
     """Place one identical feature row at both observed slots of ONE GEMM, with the actual strided weight."""
     left, right = change["high"], change["low"]
     if left["gemm_shape"] != right["gemm_shape"]:
@@ -325,11 +325,71 @@ def slot_control(folder, prefix, probe, change, conv, device):
     slots = [left["gemm_slot"], right["gemm_slot"]]
     for slot in slots:
         rows[slot] = src
-    rhs = conv.weight.reshape(conv.out_channels, -1, conv.in_channels)[:, change["offset"], :].T
-    prod = rows @ rhs
-    values = [int(bits(cpu(prod[k, probe["channel"]]))) for k in slots]
+    weight = conv.weight.reshape(conv.out_channels, -1, conv.in_channels)[:, change["offset"], :]
+    prod = rows @ weight.T if product is None else product(rows, weight)
+    actual = cpu(prod[slots])
+    values = bits(actual)[:, probe["channel"]].tolist()
+    w64, x64 = cpu(weight).astype(np.float64), cpu(src).astype(np.float64)
+    error = np.abs(actual - (w64 @ x64))
+    bound = len(x64) * np.finfo(actual.dtype).eps * (np.abs(w64) @ np.abs(x64))
     return dict(slots=slots, product_bits=values, different=values[0] != values[1],
-                reproduces_both=values == [left["product_bits"], right["product_bits"]])
+                reproduces_both=values == [left["product_bits"], right["product_bits"]],
+                different_channels=int(np.count_nonzero(bits(actual[0]) != bits(actual[1]))),
+                max_abs_vs_fp64=float(error.max()), within_roundoff_bound=bool(np.all(error <= bound)))
+
+
+def time_products(rows, weight, fixed):
+    """Interleaved warm GPU-event times on exactly the same feature and weight views."""
+    methods = [("blas", lambda: rows @ weight.T), ("fixed", lambda: fixed(rows, weight))]
+    samples = {name: [] for name, _ in methods}
+    for _, fn in methods:
+        fn()
+    torch.cuda.synchronize(rows.device)
+    for i in range(7):
+        for name, fn in (methods if i % 2 == 0 else reversed(methods)):
+            start, end = (torch.cuda.Event(enable_timing=True) for _ in range(2))
+            start.record()
+            for _ in range(5):
+                fn()
+            end.record()
+            end.synchronize()
+            samples[name].append(start.elapsed_time(end) / 5)
+    medians = {k: float(np.median(v)) for k, v in samples.items()}
+    return dict(samples_ms=samples, median_ms=medians, fixed_over_blas=medians["fixed"] / medians["blas"])
+
+
+@torch.inference_mode()
+def check_fixed_products(run, output):
+    sys.path.insert(0, str(ROOT / "code/hi3d"))
+    from sparc3d.ops.sparse_backend import FlexSubMConv3d
+    from sparc3d.ops.triton.row_product import RowProduct
+
+    folder = run / "12288"
+    prefix = read(folder / "prefix.json")
+    probes, ops = read(run / "bisection.json")["witnesses"], read(run / "operations.json")
+    assert ops["reproduces_production"] and ops["reproduces_archive"] and probes
+    device = torch.device("cuda:0")
+    assert torch.version.hip and torch.cuda.get_device_properties(device).gcnArchName.split(":")[0] == prefix["arch"]
+    torch.set_float32_matmul_precision(prefix["matmul_precision"])
+    with np.load(folder / "weights.npz") as weights:
+        w = torch.from_numpy(weights["weight"])
+        conv = FlexSubMConv3d(w.shape[-1], w.shape[0], tuple(w.shape[1:4])).to(device=device, dtype=w.dtype)
+        conv.weight.copy_(w)
+    controls = []
+    for probe, change in zip(probes, ops["first_changes"], strict=True):
+        assert change["operation"] == "product_bits" and change["same_gemm_control"]["reproduces_both"]
+        args = (folder, prefix, probe, change, conv, device)
+        blas = slot_control(*args)
+        fixed = slot_control(*args, product=RowProduct.apply)
+        controls.append(dict(row=probe["row"], channel=probe["channel"], offset=change["offset"], blas=blas, fixed=fixed))
+    rows = torch.from_numpy(array(folder / "0", "input")[:65536].copy()).to(device=device, dtype=conv.weight.dtype)
+    center = conv.weight[:, 1, 1, 1, :]
+    timings = {str(n): time_products(rows, center[:n], RowProduct.apply) for n in (128, 40)}
+    passed = all(c["blas"]["reproduces_both"] and c["fixed"]["different_channels"] == 0
+                 and c["fixed"]["within_roundoff_bound"] for c in controls)
+    write(output, dict(passed=passed, controls=controls, timings=timings, timed_rows=len(rows)))
+    if not passed:
+        raise RuntimeError(f"Slot control or FP64 accuracy check failed; see {output}")
 
 
 def diagnose(run):
@@ -369,14 +429,19 @@ def diagnose(run):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("prefix", "diagnose"))
+    parser.add_argument("mode", choices=("prefix", "diagnose", "products"))
     parser.add_argument("run", type=Path)
     parser.add_argument("budget", type=int, choices=(8192, 12288), nargs="?")
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.mode == "prefix":
         if args.budget is None:
             parser.error("prefix requires a budget")
         jobs = args.run.parent
         prefix(args.run, jobs / "frozen/bunker-p3.pt", args.budget, jobs / "replay.dMpHLo")
+    elif args.mode == "products":
+        if not args.output:
+            parser.error("products requires --output")
+        check_fixed_products(args.run, args.output)
     else:
         diagnose(args.run)

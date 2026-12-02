@@ -15,17 +15,21 @@ cd "$root"
 export HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 GRADIO_ANALYTICS_ENABLED=False
 export PIXAL3D_HI3D_ATTN_TRACE=1 PYTHONUNBUFFERED=1
 unset SPARC3D_SPARSE_BACKEND PIXAL3D_HI3D_INT8_ATTN SPELLCAST_HI3D_CODE PYTHONPATH
-sha256sum code/hi3d/sparc3d/{models/autoencoders/streamed,ops/sparse_backend,nn/fused,nn/sparse/attention/backend}.py \
+sha256sum code/hi3d/sparc3d/{models/autoencoders/streamed,ops/sparse_backend,ops/triton/row_product,nn/fused,nn/sparse/attention/backend}.py \
     >"$run/hi3d.sha256"
 case "$mode" in
     verify)
+        product_status=0
         replay_status=0
         drone_status=0
+        TRITON_CACHE_DIR="$root/code/venvs/pixal3d/triton-cache" \
+            "$gpu" "$tools/hi3d_bisect.py" products "$jobs/bisect.dpvvRj" --output "$run/products.json" \
+            >"$run/products.log" 2>&1 || product_status=$?
         "$tools/hi3d_fix_job.sh" replay >"$run/replay.path" || replay_status=$?
         "$tools/hi3d_fix_job.sh" drone >"$run/drone.path" || drone_status=$?
-        printf '{"replay":%d,"drone":%d}\n' "$replay_status" "$drone_status" >"$run/status.json"
+        printf '{"products":%d,"replay":%d,"drone":%d}\n' "$product_status" "$replay_status" "$drone_status" >"$run/status.json"
         cat "$run"/{replay.path,drone.path,status.json}
-        (( replay_status == 0 && drone_status == 0 ))
+        (( product_status == 0 && replay_status == 0 && drone_status == 0 ))
         ;;
     capture)
         "$hub" "$tools/hi3d_capture_hub.py" "$run"
@@ -57,7 +61,11 @@ case "$mode" in
         for budget in 12288 8192; do
             "$gpu" "$tools/hi3d_field_replay.py" decode "$frozen/bunker-p3.pt" "$budget" "$run/$budget"
         done
-        if ! "$gpu" "$tools/hi3d_field_replay.py" compare "$run/12288" "$run/8192" "$run/comparison.json"; then
+        timing_args=()
+        if [[ -f "$jobs/replay.dMpHLo/8192/decode.json" && -f "$jobs/replay.dMpHLo/12288/decode.json" ]]; then
+            timing_args=(--timing-baseline "$jobs/replay.dMpHLo")
+        fi
+        if ! "$gpu" "$tools/hi3d_field_replay.py" compare "$run/12288" "$run/8192" "$run/comparison.json" "${timing_args[@]}"; then
             test -s "$run/comparison.json"
             # Separate repeatability at a fixed partition from variation across budgets.
             "$gpu" "$tools/hi3d_field_replay.py" decode "$frozen/bunker-p3.pt" 8192 "$run/8192-repeat"

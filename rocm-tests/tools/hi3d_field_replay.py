@@ -165,7 +165,7 @@ def decode(latent, budget, out):
         field.free()
 
 
-def compare(a, b, output, same_budget_control=False):
+def compare(a, b, output, same_budget_control=False, timing_baseline=None):
     left, right = (json.loads((p / "decode.json").read_text()) for p in (a, b))
     result = dict(same_latent=left["latent_sha256"] == right["latent_sha256"],
                   budgets_mib=[left["budget_mib"], right["budget_mib"]],
@@ -175,6 +175,18 @@ def compare(a, b, output, same_budget_control=False):
     keys = dict.fromkeys([*hashes[0], *hashes[1]])
     result["different_fingerprints"] = [k for k in keys if hashes[0].get(k) != hashes[1].get(k)]
     result["old_vs_fixed_projection"] = [d.get("old_vs_fixed_projection") for d in (left, right)]
+    if timing_baseline is not None:
+        times = []
+        for current in (left, right):
+            budget = current["budget_mib"]
+            old = json.loads((timing_baseline / str(budget) / "decode.json").read_text())
+            same_input = old["latent_sha256"] == current["latent_sha256"]
+            durations = [sum(s["seconds"] for s in d["sweeps"] if s.get("large_calls")) for d in (old, current)]
+            times.append(dict(budget_mib=budget, same_latent=same_input,
+                              same_windows=old["large_windows"] == current["large_windows"],
+                              previous_large_s=durations[0], current_large_s=durations[1],
+                              previous_decode_s=old["seconds"], current_decode_s=current["seconds"]))
+        result["timings"] = times
     equal = True
     for name in ("coords", "matrix", "values"):
         x, y = (np.load(p / f"{name}.npy", mmap_mode="r", allow_pickle=False) for p in (a, b))
@@ -222,8 +234,9 @@ if __name__ == "__main__":
     check.add_argument("b", type=Path)
     check.add_argument("output", type=Path)
     check.add_argument("--same-budget-control", action="store_true")
+    check.add_argument("--timing-baseline", type=Path)
     args = parser.parse_args()
     if args.command == "decode":
         decode(args.latent, args.budget_mib, args.out)
     else:
-        compare(args.a, args.b, args.output, args.same_budget_control)
+        compare(args.a, args.b, args.output, args.same_budget_control, args.timing_baseline)
